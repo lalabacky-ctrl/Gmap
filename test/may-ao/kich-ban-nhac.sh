@@ -4,6 +4,8 @@
 # Máy ảo chậm thì tăng thời gian chờ: CHO=5 bash test/may-ao/kich-ban-nhac.sh
 CHO=${CHO:-3}
 ADB=$ANDROID_HOME/platform-tools/adb
+# Máy ảo có sẵn một tiến trình đọc nhật ký liên tục, nó làm "logcat -c" chừa lại 3 giây cuối nên chấm sai. Tắt nó đi.
+$ADB shell "setprop ctl.stop goldfish-logcat" || echo "Chưa có quyền root: chạy adb root trước, không thì chấm có thể sai"
 KE=1090650624; TRUOC=1090651136; DUNG=1090652160
 APP=test.youtube; APPXE=com.flyme.auto.testmusic
 hong=0
