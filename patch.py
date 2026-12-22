@@ -24,7 +24,7 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122204
+NEW_VERSION = 2026122205
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -144,7 +144,7 @@ def main():
         run("java", "-cp", tools, "com.android.tools.smali.smali.Main", "a", "-a", "28",
             "-o", new_dex, smali)
 
-        # 3. Đóng gói lại: thay classes.dex, thêm classes3.dex, thêm màn hình vào manifest, bỏ chữ ký cũ
+        # 3. Đóng gói lại: thay classes.dex, thêm classes3.dex và ảnh vô lăng, sửa manifest, bỏ chữ ký cũ
         unsigned = tmp / "unsigned.apk"
         with zipfile.ZipFile(base) as src, zipfile.ZipFile(unsigned, "w") as dst:
             for info in src.infolist():
@@ -160,6 +160,7 @@ def main():
                     data = manifest.build()
                 dst.writestr(info, data, compress_type=info.compress_type)
             dst.write(dex / "classes.dex", "classes3.dex", compress_type=zipfile.ZIP_DEFLATED)
+            dst.write(HERE / "assets" / "wheel.webp", "assets/autokey/wheel.webp", compress_type=zipfile.ZIP_STORED)
 
         aligned = tmp / "aligned.apk"
         run(build_tools / "zipalign", "-p", "-f", "4", unsigned, aligned)

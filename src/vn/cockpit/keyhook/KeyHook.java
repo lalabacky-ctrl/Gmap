@@ -120,7 +120,7 @@ public final class KeyHook {
                         // Xe: giữ lâu MODE thì không đổi nguồn âm. GELLY thì về màn hình chính như thường.
                         boolean skip = longHold && Config.DEFAULT.equals(action) && Config.MODE.equals(key);
                         note(app, Config.keyName(key) + (longHold ? " giữ lâu" : " bấm " + count + " lần")
-                                + " → " + (skip ? "không làm gì (như xe)" : action));
+                                + " → " + (skip ? "không làm gì (như xe)" : Config.label(app, action)));
                         if (!skip) run(app, key, action);
                     } catch (Throwable t) {
                         note(app, "lỗi: " + t);
