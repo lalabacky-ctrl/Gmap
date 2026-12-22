@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 
@@ -25,7 +26,7 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122206
+NEW_VERSION = 2026122207
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -41,6 +42,19 @@ ICON_FILE = "res/autokey_icon.xml"
 
 def run(*cmd, **kw):
     subprocess.run([str(c) for c in cmd], check=True, **kw)
+
+
+def download(what, action):
+    """Chạy một bước tải, mạng chập chờn thì thử lại vài lần."""
+    print(f"Tải {what}...", flush=True)
+    for wait in (10, 30, None):
+        try:
+            return action()
+        except (OSError, subprocess.CalledProcessError) as e:
+            if wait is None:
+                sys.exit(f"Không tải được {what}: {e}")
+            print(f"Lỗi, thử lại sau {wait} giây: {e}", flush=True)
+            time.sleep(wait)
 
 
 def newest(folder):
@@ -114,14 +128,16 @@ def main():
         if os.environ.get("BASE_APK"):
             shutil.copy(os.environ["BASE_APK"], base)
         else:
-            print("Tải AutoKeyServer gốc...")
-            urllib.request.urlretrieve(BASE_URL, base)
+            download("AutoKeyServer gốc", lambda: urllib.request.urlretrieve(BASE_URL, base))
         got = hashlib.sha256(base.read_bytes()).hexdigest()
         if got != BASE_SHA256:
             sys.exit(f"Sai SHA-256 của APK gốc: {got}")
 
-        run("mvn", "-q", "-B", "-f", HERE / "pom.xml", "dependency:copy-dependencies",
-            f"-DoutputDirectory={tmp / 'lib'}")
+        # Ghi rõ phiên bản plugin để khỏi phải tra mục lục của Maven, -U để lần thử lại tải lại thật.
+        download("smali", lambda: run(
+            "mvn", "-q", "-B", "-U", "-f", HERE / "pom.xml",
+            "org.apache.maven.plugins:maven-dependency-plugin:3.7.0:copy-dependencies",
+            f"-DoutputDirectory={tmp / 'lib'}"))
         tools = str(tmp / "lib" / "*")
 
         # 1. Biên dịch KeyHook thành một file dex riêng (classes3.dex)

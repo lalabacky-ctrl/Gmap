@@ -15,8 +15,8 @@ BASE="https://android.googlesource.com/platform/build/+/refs/heads/main/target/p
 
 if [ "${1:-}" = "tai" ]; then
   echo "Đang tải khóa platform AOSP..."
-  curl -fsSL "$BASE/platform.pk8?format=TEXT" | base64 -d > keys/platform.pk8
-  curl -fsSL "$BASE/platform.x509.pem?format=TEXT" | base64 -d > keys/platform.x509.pem
+  curl -fsSL --retry 5 "$BASE/platform.pk8?format=TEXT" | base64 -d > keys/platform.pk8
+  curl -fsSL --retry 5 "$BASE/platform.x509.pem?format=TEXT" | base64 -d > keys/platform.x509.pem
 fi
 
 [ -f keys/platform.pk8 ] && [ -f keys/platform.x509.pem ] || {

@@ -14,15 +14,16 @@ mở/tắt camera 360, về màn hình chính, hoặc không làm gì. Dùng đ�
 - Thêm icon **AutoKey** để gán nút. Màn hình này chạy tiến trình riêng, có lỗi cũng không kéo theo
   phần xử lý phím.
 
-Nút chưa gán gì thì xe xử lý y như cũ.
+Nút chưa gán gì thì xe xử lý y như cũ. Các nút khác (âm lượng, chuyển bài, dừng / phát, nghe gọi,
+giọng nói) không bị đụng tới, code giống hệt AutoKeyServer theo xe `26020313`.
 
 ## Cài
 
 1. Tab **Actions** → lần chạy "Build APK" mới nhất → tải mục **AutoKey** (cuối trang), rồi giải nén.
 2. Cài `AutoKey.apk` đè lên AutoKeyServer (trình quản lý file, hoặc `adb install -r AutoKey.apk`).
 3. **Khởi động lại đầu máy.**
-4. Mở icon **AutoKey**. Dòng đầu phải là **ĐANG CHẠY**.
-5. Bấm nút MODE trên vô lăng, dòng "Gần nhất" phải đổi theo. Rồi gán việc cho từng kiểu bấm.
+4. Mở icon **AutoKey**. Góc trên bên trái phải là **● Đang chạy**.
+5. Bấm nút MODE trên vô lăng, nút đó phải nháy sáng trên hình. Rồi gán việc cho từng kiểu bấm.
 
 Không thấy icon trên màn hình thì mở bằng máy tính:
 
@@ -49,6 +50,8 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
 - Đã gán bấm 2 hoặc 3 lần thì bấm 1 lần chậm hơn khoảng nửa giây, vì phải chờ lần bấm kế tiếp.
 - Giữ lâu (từ 1,2 giây) tính như bấm 1 lần. Riêng khi 1 lần đang để "Như xe": giữ lâu MODE không làm gì, giống xe.
 - Đang số lùi và camera 360 đang toàn màn hình thì không mở app khác.
+- Chuyển bài và dừng / phát: AutoKeyServer gửi lệnh tới trung tâm nhạc của xe, trung tâm đó mới điều khiển
+  app đang phát. AutoKeyServer không có gì riêng cho YouTube, nên YouTube nghe nút hay không là do xe.
 - Phím không ăn: mở **Nhật ký** trong AutoKey, chép lại gửi để sửa.
 
 ## Chạy thử trên máy ảo

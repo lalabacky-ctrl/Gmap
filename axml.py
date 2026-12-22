@@ -7,11 +7,16 @@ import struct
 XML, STRING_POOL, RESOURCE_MAP = 0x0003, 0x0001, 0x0180
 NS_START, NS_END, START, END, CDATA = 0x0100, 0x0101, 0x0102, 0x0103, 0x0104
 NONE = 0xFFFFFFFF
-TYPE_STRING, TYPE_BOOLEAN = 0x03, 0x12
+TYPE_REFERENCE, TYPE_STRING, TYPE_FLAGS, TYPE_BOOLEAN = 0x01, 0x03, 0x11, 0x12
 
 # Mã tài nguyên của các thuộc tính android:...
-ATTR_LABEL, ATTR_NAME = 0x01010001, 0x01010003
-ATTR_EXPORTED, ATTR_PROCESS = 0x01010010, 0x01010011
+ATTR_THEME, ATTR_LABEL, ATTR_NAME = 0x01010000, 0x01010001, 0x01010003
+ATTR_EXPORTED, ATTR_PROCESS, ATTR_CONFIG_CHANGES = 0x01010010, 0x01010011, 0x0101001F
+# Nền đen cho khoảnh khắc trước khi màn hình vẽ xong (theme của app gốc là nền trắng).
+THEME_BLACK_NO_TITLE_BAR = 0x01030009
+# keyboard|keyboardHidden|navigation|uiMode: xe đổi ngày/đêm hay cắm thiết bị thì màn hình giữ nguyên,
+# không dựng lại từ đầu.
+CONFIG_CHANGES = 0x0270
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
 
@@ -127,8 +132,10 @@ class Manifest:
             key = self.attribute(name, resource)
             if kind == TYPE_STRING:
                 raw = data = self.string(value)
-            else:
+            elif kind == TYPE_BOOLEAN:
                 raw, data = NONE, NONE if value else 0
+            else:
+                raw, data = NONE, value
             body += struct.pack("<IIIHBBI", namespace, key, raw, 8, 0, kind, data)
         # Lấy số thứ tự tên thẻ sau cùng: thêm tên thuộc tính mới có thể làm các số dịch đi.
         head = struct.pack("<HHIIIIIHHHHHH", START, 16, 36 + len(body), line, NONE, NONE,
@@ -147,15 +154,18 @@ class Manifest:
 
         # Đăng ký trước tên thuộc tính chưa có, để số thứ tự không đổi giữa chừng.
         self.attribute("process", ATTR_PROCESS)
+        self.attribute("configChanges", ATTR_CONFIG_CHANGES)
 
         def named(tag, value):
             return [self._start(tag, [("name", ATTR_NAME, TYPE_STRING, value)], line), self._end(tag, line)]
 
         new = [self._start("activity", [
+            ("theme", ATTR_THEME, TYPE_REFERENCE, THEME_BLACK_NO_TITLE_BAR),
             ("label", ATTR_LABEL, TYPE_STRING, label),
             ("name", ATTR_NAME, TYPE_STRING, name),
             ("exported", ATTR_EXPORTED, TYPE_BOOLEAN, True),
             ("process", ATTR_PROCESS, TYPE_STRING, process),
+            ("configChanges", ATTR_CONFIG_CHANGES, TYPE_FLAGS, CONFIG_CHANGES),
         ], line), self._start("intent-filter", [], line)]
         new += named("action", "android.intent.action.MAIN")
         new += named("category", "android.intent.category.LAUNCHER")

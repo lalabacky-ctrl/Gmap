@@ -18,8 +18,13 @@ import com.flyme.auto.keyserver.handler.ModeKeyHandler;
 import com.flyme.auto.keyserver.manager.AVMManager;
 import com.flyme.auto.keyserver.utils.BinderUtil;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Phần thêm vào AutoKeyServer: đếm số lần bấm MODE / GELLY và làm việc đã gán.
@@ -37,6 +42,9 @@ public final class KeyHook {
 
     private static final Map<String, ClickCounter> COUNTERS = new HashMap<>();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    /** Một luồng ghi nhật ký, tự tắt khi rảnh. */
+    private static final Executor LOG_WRITER = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS,
+            new LinkedBlockingQueue<Runnable>());
     private static final ClickCounter.Timer TIMER = new ClickCounter.Timer() {
         @Override public void post(Runnable r, long delayMs) {
             MAIN.postDelayed(r, delayMs);
@@ -77,7 +85,7 @@ public final class KeyHook {
             final boolean claimed = Config.claims(app, key);
             note(app, Config.keyName(key)
                     + (state == PRESS ? " nhấn" : state == RELEASE ? " nhả" : " (" + state + ")")
-                    + (claimed ? "" : " — để xe xử lý"));
+                    + (claimed ? "" : " — để xe xử lý"), null);
             if (!claimed) return false;
             MAIN.post(new Runnable() {
                 @Override public void run() {
@@ -95,10 +103,24 @@ public final class KeyHook {
         }
     }
 
-    private static void note(Context app, String line) {
-        Log.i(TAG, line);
+    /**
+     * Ghi nhật ký ở luồng riêng: ghi Settings và đọc tên app đều chậm, không được bắt phím chờ.
+     *
+     * @param action việc sắp làm, hoặc null
+     */
+    private static void note(final Context app, final String line, final String action) {
+        Log.i(TAG, action == null ? line : line + " → " + action);
+        final long at = System.currentTimeMillis();
         try {
-            Config.log(app, line);
+            LOG_WRITER.execute(new Runnable() {
+                @Override public void run() {
+                    try {
+                        Config.log(app, at, action == null ? line : line + " → " + Config.label(app, action));
+                    } catch (Throwable t) {
+                        Log.w(TAG, "không ghi được nhật ký", t);
+                    }
+                }
+            });
         } catch (Throwable t) {
             Log.w(TAG, "không ghi được nhật ký", t);
         }
@@ -120,10 +142,12 @@ public final class KeyHook {
                         // Xe: giữ lâu MODE thì không đổi nguồn âm. GELLY thì về màn hình chính như thường.
                         boolean skip = longHold && Config.DEFAULT.equals(action) && Config.MODE.equals(key);
                         note(app, Config.keyName(key) + (longHold ? " giữ lâu" : " bấm " + count + " lần")
-                                + " → " + (skip ? "không làm gì (như xe)" : Config.label(app, action)));
+                                + (skip ? " → không làm gì (như xe)" : ""), skip ? null : action);
                         if (!skip) run(app, key, action);
+                    } catch (InvocationTargetException e) {
+                        note(app, "lỗi: " + e.getCause(), null);
                     } catch (Throwable t) {
-                        note(app, "lỗi: " + t);
+                        note(app, "lỗi: " + t, null);
                     }
                 }
             });

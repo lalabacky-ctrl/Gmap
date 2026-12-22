@@ -4,6 +4,7 @@ import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.provider.Settings;
 
 import java.text.SimpleDateFormat;
@@ -81,9 +82,9 @@ final class Config {
     }
 
     /** Ghi một dòng nhật ký, giữ lại các dòng gần nhất. */
-    static synchronized void log(Context c, String line) {
+    static synchronized void log(Context c, long at, String line) {
         ContentResolver cr = c.getContentResolver();
-        String time = new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date());
+        String time = new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date(at));
         String all = readLog(c) + time + " " + line + "\n";
         String[] lines = all.split("\n");
         StringBuilder sb = new StringBuilder();
@@ -96,6 +97,17 @@ final class Config {
     static String readLog(Context c) {
         String v = Settings.Global.getString(c.getContentResolver(), LOG);
         return v == null ? "" : v;
+    }
+
+    /** Dòng nhật ký mới nhất, rỗng nếu chưa có. */
+    static String lastLine(Context c) {
+        String log = readLog(c).trim();
+        return log.substring(log.lastIndexOf('\n') + 1);
+    }
+
+    /** Địa chỉ để theo dõi khi nhật ký có dòng mới. */
+    static Uri logUri() {
+        return Settings.Global.getUriFor(LOG);
     }
 
     /** Tên hiển thị của một việc đã gán. */
