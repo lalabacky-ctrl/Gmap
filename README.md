@@ -76,7 +76,8 @@ Máy không có KVM vẫn chạy được (chậm):
 | Chỗ | Là gì |
 | --- | --- |
 | `patch.py` | Tải APK gốc, sửa 3 chỗ, thêm mã và màn hình, ký lại |
-| `axml.py` | Thêm icon AutoKey vào manifest |
+| `axml.py` | Thêm màn hình AutoKey vào manifest |
+| `arsc.py`, `icon/` | Đổi icon app sang icon AutoKey |
 | `src/` | Đếm số lần bấm, làm việc đã gán, màn hình cài đặt |
 | `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon) |
 | `stubs/` | Khai báo giả các lớp có sẵn trong AutoKeyServer, chỉ để biên dịch |

@@ -18,19 +18,25 @@ import tempfile
 import urllib.request
 import zipfile
 
+import arsc
 import axml
 
 BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.13/"
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122205
+NEW_VERSION = 2026122206
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
 PKG = "com/flyme/auto/keyserver"
 HOOK = "Lvn/cockpit/keyhook/KeyHook;"
 SCREEN = "vn.cockpit.keyhook.SettingsActivity"
+# Icon của APK gốc: mipmap (0x7f0c) mục 0 và 1 (vuông, tròn), mỗi mục 5 cỡ ảnh.
+ICON_TYPE, ICON_ENTRIES = 0x0C, (0, 1)
+ICON_IMAGES = ["res/YB.webp", "res/2-.webp", "res/pY.webp", "res/Vd.webp", "res/xC.webp",
+               "res/co.webp", "res/3c.webp", "res/iP.webp", "res/7E.webp", "res/iN.webp"]
+ICON_FILE = "res/autokey_icon.xml"
 
 
 def run(*cmd, **kw):
@@ -75,6 +81,20 @@ def claim_method(handler, key):
     return-void
 .end method"""
     return build
+
+
+def compile_icon(build_tools, android_jar, tmp):
+    """Biên dịch icon/icon.xml sang dạng XML nhị phân mà Android đọc được."""
+    res = tmp / "icon-res" / "drawable"
+    res.mkdir(parents=True)
+    shutil.copy(HERE / "icon" / "icon.xml", res / "icon.xml")
+    manifest = tmp / "AndroidManifest.xml"  # aapt chỉ nhận đúng tên này
+    manifest.write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+                        'package="vn.cockpit.icon"><uses-sdk android:minSdkVersion="28"/></manifest>')
+    package = tmp / "icon.apk"
+    run(build_tools / "aapt", "package", "-f", "-M", manifest, "-S", res.parent, "-I", android_jar, "-F", package)
+    with zipfile.ZipFile(package) as z:
+        return z.read("res/drawable/icon.xml")
 
 
 def main():
@@ -144,7 +164,8 @@ def main():
         run("java", "-cp", tools, "com.android.tools.smali.smali.Main", "a", "-a", "28",
             "-o", new_dex, smali)
 
-        # 3. Đóng gói lại: thay classes.dex, thêm classes3.dex và ảnh vô lăng, sửa manifest, bỏ chữ ký cũ
+        # 3. Đóng gói lại: thay classes.dex, thêm classes3.dex, icon và ảnh vô lăng, sửa manifest, bỏ chữ ký cũ
+        icon = compile_icon(build_tools, android_jar, tmp)
         unsigned = tmp / "unsigned.apk"
         with zipfile.ZipFile(base) as src, zipfile.ZipFile(unsigned, "w") as dst:
             for info in src.infolist():
@@ -158,8 +179,11 @@ def main():
                     manifest.set_int("manifest", "versionCode", BASE_VERSION, NEW_VERSION)
                     manifest.add_launcher_activity(SCREEN, "AutoKey", ":autokey")
                     data = manifest.build()
+                elif info.filename == "resources.arsc":
+                    data = arsc.repoint(data, ICON_IMAGES, ICON_FILE, ICON_TYPE, ICON_ENTRIES)
                 dst.writestr(info, data, compress_type=info.compress_type)
             dst.write(dex / "classes.dex", "classes3.dex", compress_type=zipfile.ZIP_DEFLATED)
+            dst.writestr(ICON_FILE, icon, compress_type=zipfile.ZIP_DEFLATED)
             dst.write(HERE / "assets" / "wheel.webp", "assets/autokey/wheel.webp", compress_type=zipfile.ZIP_STORED)
 
         aligned = tmp / "aligned.apk"

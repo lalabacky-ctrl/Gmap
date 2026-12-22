@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon AutoKey: vô lăng, hai chấm ở chỗ nút GELLY (xanh dương) và MODE (xanh ngọc). -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background>
+        <shape android:shape="rectangle">
+            <gradient android:angle="270" android:startColor="#FF2E416A" android:endColor="#FF0A0E17" />
+        </shape>
+    </background>
+    <foreground>
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <!-- Vẽ trên lưới 192 rồi thu vào vùng giữa mà mọi kiểu bo góc đều không cắt. -->
+            <group
+                android:pivotX="96"
+                android:pivotY="96"
+                android:scaleX="0.47"
+                android:scaleY="0.47"
+                android:translateX="-42"
+                android:translateY="-42">
+                <path
+                    android:pathData="M38,96 a58,58 0 1,0 116,0 a58,58 0 1,0 -116,0 z"
+                    android:strokeColor="#FFE9EEF8"
+                    android:strokeWidth="13" />
+                <path
+                    android:pathData="M42,90 L76,94 M116,94 L150,90 M96,116 L96,150"
+                    android:strokeColor="#FFE9EEF8"
+                    android:strokeLineCap="round"
+                    android:strokeWidth="13" />
+                <path
+                    android:fillColor="#FFE9EEF8"
+                    android:pathData="M86,78 H106 a18,18 0 0,1 18,18 v6 a18,18 0 0,1 -18,18 H86 a18,18 0 0,1 -18,-18 v-6 a18,18 0 0,1 18,-18 z" />
+                <path
+                    android:fillColor="#FF2A3A5C"
+                    android:pathData="M85.5,94 h21 a3.5,3.5 0 0,1 0,7 h-21 a3.5,3.5 0 0,1 0,-7 z" />
+                <path
+                    android:fillColor="#FF5B8CFF"
+                    android:pathData="M124,76 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 z"
+                    android:strokeColor="#FF0E1422"
+                    android:strokeWidth="5" />
+                <path
+                    android:fillColor="#FF3CCFC0"
+                    android:pathData="M124,111 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 z"
+                    android:strokeColor="#FF0E1422"
+                    android:strokeWidth="5" />
+            </group>
+        </vector>
+    </foreground>
+</adaptive-icon>
