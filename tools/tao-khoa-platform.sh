@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tạo keys/platform.p12 từ khóa platform (platform.pk8 + platform.x509.pem) để ký AutoKeyServer đã vá.
+# Tạo keys/platform.p12 từ khóa platform (platform.pk8 + platform.x509.pem) để ký APK.
 #
 # Đầu máy ECARX/Geely (AutoKeyServer của xe) dùng khóa THỬ của AOSP (công khai trong mã nguồn Android,
 # thư mục build/target/product/security). Cách lấy:

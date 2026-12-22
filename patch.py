@@ -1,34 +1,36 @@
 #!/usr/bin/env python3
-"""Vá AutoKeyServer để chuyển phím MODE / GELLY sang app AutoKey.
+"""Vá AutoKeyServer: gán nút MODE / GELLY bấm 1/2/3 lần, thêm màn hình "AutoKey".
 
 Đầu vào: bản AutoKeyServer đã vá cho Coon, lấy từ kho g-e-n-v/coon-hub (kiểm tra SHA-256).
-Đầu ra:  AutoKeyServer-va.apk, ký bằng khóa platform (keys/platform.p12).
+Đầu ra:  AutoKey.apk (vẫn là com.flyme.auto.keyserver), ký bằng khóa platform (keys/platform.p12).
 
 Cần: ANDROID_HOME (build-tools, platforms), JDK, Maven.
-Cách dùng: python3 tools/autokeyserver/patch.py [file_ra.apk]
+Cách dùng: python3 patch.py [file_ra.apk]
 """
 import hashlib
 import os
 import pathlib
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
 import urllib.request
 import zipfile
 
+import axml
+
 BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.13/"
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122202
+NEW_VERSION = 2026122203
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
 PKG = "com/flyme/auto/keyserver"
+HOOK = "Lvn/cockpit/keyhook/KeyHook;"
+SCREEN = "vn.cockpit.keyhook.SettingsActivity"
 
 
 def run(*cmd, **kw):
@@ -50,34 +52,38 @@ def edit(path, pattern, replacement):
     path.write_text(new, encoding="utf-8")
 
 
-def forward_method(handler, key):
+def claim_method(handler, key):
+    """onDispose mới: hỏi KeyHook trước, chưa gán gì thì làm đúng việc mặc định."""
     def build(match):
         if '"app.coon"' not in match.group(0):
             sys.exit(f"{handler}.onDispose không còn gửi cho app.coon. Bản gốc đã khác.")
-        cls = f"L{PKG}/handler/{handler}"
+        cls = f"L{PKG}/handler/{handler};"
         return f""".method public onDispose(Landroid/content/Context;I)V
-    .registers 5
+    .registers 4
 
-    new-instance v0, {cls}Bridge;
+    const-string v0, "{key}"
 
-    invoke-direct {{v0, p0, p2}}, {cls}Bridge;-><init>({cls};I)V
+    invoke-static {{p1, v0, p2}}, {HOOK}->claim(Landroid/content/Context;Ljava/lang/String;I)Z
 
-    const-string v1, "{key}"
+    move-result v0
 
-    invoke-static {{p1, v1, p2, v0}}, Lvn/cockpit/keyhook/KeyHook;->forward(Landroid/content/Context;Ljava/lang/String;ILandroid/content/BroadcastReceiver;)V
+    if-nez v0, :handled
 
+    invoke-virtual {{p0, p1, p2}}, {cls}->onDisposeDefault(Landroid/content/Context;I)V
+
+    :handled
     return-void
 .end method"""
     return build
 
 
 def main():
-    out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "AutoKeyServer-va.apk").resolve()
+    out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "AutoKey.apk").resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     sdk = pathlib.Path(os.environ["ANDROID_HOME"])
     build_tools = newest(sdk / "build-tools")
     android_jar = newest(sdk / "platforms") / "android.jar"
-    keystore = ROOT / "keys" / "platform.p12"
+    keystore = HERE / "keys" / "platform.p12"
     if not keystore.exists():
         sys.exit("Thiếu keys/platform.p12. Chạy: bash tools/tao-khoa-platform.sh tai")
 
@@ -102,7 +108,8 @@ def main():
         stubs, hook, dex = tmp / "stubs", tmp / "hook", tmp / "dex"
         for d in (stubs, hook, dex):
             d.mkdir()
-        javac = ["javac", "-nowarn", "-encoding", "utf-8", "-source", "8", "-target", "8"]
+        # -parameters: tránh lỗi d8 bản cũ với lớp ẩn danh do JDK mới biên dịch
+        javac = ["javac", "-nowarn", "-parameters", "-encoding", "utf-8", "-source", "8", "-target", "8"]
         run(*javac, "-classpath", android_jar, "-d", stubs, *sorted((HERE / "stubs").rglob("*.java")))
         run(*javac, "-classpath", f"{android_jar}{os.pathsep}{stubs}", "-d", hook,
             *sorted((HERE / "src").rglob("*.java")))
@@ -118,17 +125,26 @@ def main():
         run("java", "-cp", tools, "com.android.tools.smali.baksmali.Main", "d", "-a", "28",
             "-o", smali, tmp / "classes.dex")
         on_dispose = r"\.method public onDispose\(Landroid/content/Context;I\)V.*?\.end method"
-        edit(smali / PKG / "handler/ModeKeyHandler.smali", on_dispose, forward_method("ModeKeyHandler", "mode"))
-        edit(smali / PKG / "handler/HomeKeyHandler.smali", on_dispose, forward_method("HomeKeyHandler", "home"))
+        edit(smali / PKG / "handler/ModeKeyHandler.smali", on_dispose, claim_method("ModeKeyHandler", "mode"))
+        edit(smali / PKG / "handler/HomeKeyHandler.smali", on_dispose, claim_method("HomeKeyHandler", "home"))
         edit(smali / PKG / "FlymeAutoKeyServerApplication.smali",
              r"invoke-super \{p0\}, Landroid/app/Application;->onCreate\(\)V",
-             lambda m: m.group(0) + "\n\n    invoke-static {p0}, "
-                       "Lvn/cockpit/keyhook/KeyHook;->init(Landroid/content/Context;)V")
+             lambda m: m.group(0) + f"""
+
+    invoke-static {{p0}}, {HOOK}->init(Landroid/content/Context;)Z
+
+    move-result v0
+
+    if-eqz v0, :autokey_keys
+
+    return-void
+
+    :autokey_keys""")
         new_dex = tmp / "classes.new.dex"
         run("java", "-cp", tools, "com.android.tools.smali.smali.Main", "a", "-a", "28",
             "-o", new_dex, smali)
 
-        # 3. Đóng gói lại: thay classes.dex, thêm classes3.dex, tăng versionCode, bỏ chữ ký cũ
+        # 3. Đóng gói lại: thay classes.dex, thêm classes3.dex, thêm màn hình vào manifest, bỏ chữ ký cũ
         unsigned = tmp / "unsigned.apk"
         with zipfile.ZipFile(base) as src, zipfile.ZipFile(unsigned, "w") as dst:
             for info in src.infolist():
@@ -138,10 +154,10 @@ def main():
                 if info.filename == "classes.dex":
                     data = new_dex.read_bytes()
                 elif info.filename == "AndroidManifest.xml":
-                    old = struct.pack("<I", BASE_VERSION)
-                    if data.count(old) != 1:
-                        sys.exit("Không tìm thấy versionCode trong manifest.")
-                    data = data.replace(old, struct.pack("<I", NEW_VERSION))
+                    manifest = axml.Manifest(data)
+                    manifest.set_int("manifest", "versionCode", BASE_VERSION, NEW_VERSION)
+                    manifest.add_launcher_activity(SCREEN, "AutoKey", ":autokey")
+                    data = manifest.build()
                 dst.writestr(info, data, compress_type=info.compress_type)
             dst.write(dex / "classes.dex", "classes3.dex", compress_type=zipfile.ZIP_DEFLATED)
 
@@ -155,6 +171,10 @@ def main():
                                check=True, capture_output=True, text=True).stdout
         if PLATFORM_SHA1 not in certs:
             sys.exit("APK ra không được ký bằng khóa platform đúng.")
+        badging = subprocess.run([str(build_tools / "aapt"), "dump", "badging", str(out)],
+                                 check=True, capture_output=True, text=True).stdout
+        if f"launchable-activity: name='{SCREEN}'" not in badging:
+            sys.exit("APK ra không có màn hình AutoKey.")
 
     print(f"Xong: {out} (versionCode {NEW_VERSION})")
 

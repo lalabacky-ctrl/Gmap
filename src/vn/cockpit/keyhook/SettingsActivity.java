@@ -1,7 +1,8 @@
-package vn.cockpit.autokey;
+package vn.cockpit.keyhook;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
@@ -29,7 +30,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /** Màn hình gán nút vô lăng: bấm 1 / 2 / 3 lần để mở app hoặc camera 360. */
-public class MainActivity extends Activity {
+public class SettingsActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private final List<Button> slots = new ArrayList<>();
     private TextView status;
@@ -38,19 +39,30 @@ public class MainActivity extends Activity {
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
-            KeyServer.ping(MainActivity.this, new KeyServer.PingResult() {
-                @Override public void done(boolean ok) {
-                    connected = ok;
-                    updateStatus();
-                }
-            });
+            ping();
             updateStatus();
             h.postDelayed(this, 1000);
         }
     };
 
+    private Intent command(String cmd) {
+        return new Intent(KeyHook.COMMAND).setPackage(getPackageName())
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND).putExtra("cmd", cmd);
+    }
+
+    /** Phần xử lý phím của AutoKeyServer có đang chạy không. */
+    private void ping() {
+        sendOrderedBroadcast(command("ping"), null, new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                connected = getResultCode() == 1;
+                updateStatus();
+            }
+        }, null, Activity.RESULT_CANCELED, null, null);
+    }
+
     @Override
     protected void onCreate(Bundle b) {
+        setTheme(android.R.style.Theme_DeviceDefault);
         super.onCreate(b);
         ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
@@ -67,12 +79,12 @@ public class MainActivity extends Activity {
         status = text(root, 16);
         status.setLineSpacing(0, 1.2f);
 
-        for (final String key : KeyMap.KEYS) {
+        for (final String key : Config.KEYS) {
             TextView title = text(root, 18);
-            title.setText(KeyMap.keyName(key));
+            title.setText(Config.keyName(key));
             title.setTypeface(Typeface.DEFAULT_BOLD);
             title.setPadding(0, dp(18), 0, dp(6));
-            for (int n = 1; n <= KeyMap.MAX_CLICKS; n++) {
+            for (int n = 1; n <= Config.MAX_CLICKS; n++) {
                 final int clicks = n;
                 Button slot = button(root, new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -89,7 +101,7 @@ public class MainActivity extends Activity {
         gap.setPadding(0, dp(12), 0, 0);
         windowBtn = button(root, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                KeyMap.cycleWindow(MainActivity.this);
+                Config.cycleWindow(SettingsActivity.this);
                 updateWindow();
             }
         });
@@ -97,8 +109,8 @@ public class MainActivity extends Activity {
 
         button(root, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                KeyServer.run(MainActivity.this, KeyMap.MODE, KeyMap.CAMERA_360);
-                if (!Boolean.TRUE.equals(connected)) toast("Chưa kết nối AutoKeyServer");
+                sendBroadcast(command("avm"));
+                if (!Boolean.TRUE.equals(connected)) toast("Phần xử lý phím chưa chạy");
             }
         }).setText("Thử mở / tắt camera 360");
 
@@ -109,7 +121,6 @@ public class MainActivity extends Activity {
         TextView help = text(root, 14);
         help.setPadding(0, dp(16), 0, 0);
         help.setText("Lưu ý:\n"
-                + "• Cần cài AutoKeyServer bản vá (file AutoKeyServer-va.apk) rồi khởi động lại đầu máy.\n"
                 + "• Nút nào để nguyên (1 lần: Như xe, 2 và 3 lần: Không làm gì) thì xe xử lý như cũ.\n"
                 + "• Đã gán bấm 2 hoặc 3 lần thì bấm 1 lần chậm hơn một chút, vì app chờ xem bạn có bấm tiếp không.\n"
                 + "• Đang số lùi và camera 360 đang toàn màn hình thì không mở app khác.");
@@ -131,9 +142,12 @@ public class MainActivity extends Activity {
     }
 
     private void updateStatus() {
-        StringBuilder sb = new StringBuilder("• AutoKeyServer bản vá: ");
-        sb.append(connected == null ? "đang kiểm tra…" : connected ? "ĐÃ KẾT NỐI" : "CHƯA KẾT NỐI");
-        sb.append("\n• Phím gần nhất: ").append(KeyReceiver.sLast.isEmpty() ? "—" : KeyReceiver.sLast);
+        StringBuilder sb = new StringBuilder("• Phần xử lý phím: ");
+        sb.append(connected == null ? "đang kiểm tra…"
+                : connected ? "ĐANG CHẠY" : "CHƯA CHẠY (khởi động lại đầu máy)");
+        String[] lines = Config.readLog(this).split("\n");
+        String last = lines[lines.length - 1];
+        sb.append("\n• Gần nhất: ").append(last.isEmpty() ? "—" : last);
         status.setText(sb.toString());
     }
 
@@ -142,28 +156,28 @@ public class MainActivity extends Activity {
             Object[] tag = (Object[]) slot.getTag();
             String key = (String) tag[0];
             int clicks = (Integer) tag[1];
-            slot.setText("Bấm " + clicks + " lần: " + KeyMap.label(this, KeyMap.get(this, key, clicks)));
+            slot.setText("Bấm " + clicks + " lần: " + Config.label(this, Config.get(this, key, clicks)));
         }
     }
 
     private void updateWindow() {
-        windowBtn.setText("Thời gian chờ lần bấm kế tiếp: " + KeyMap.window(this) + " ms (bấm để đổi)");
+        windowBtn.setText("Thời gian chờ lần bấm kế tiếp: " + Config.window(this) + " ms (bấm để đổi)");
     }
 
     private void chooseAction(final String key, final int clicks) {
-        final String[] actions = {KeyMap.DEFAULT, KeyMap.NONE, KeyMap.CAMERA_360, KeyMap.GO_HOME, null};
+        final String[] actions = {Config.DEFAULT, Config.NONE, Config.CAMERA_360, Config.GO_HOME, null};
         String[] labels = new String[actions.length];
         for (int i = 0; i < actions.length; i++) {
-            labels[i] = actions[i] == null ? "Mở ứng dụng…" : KeyMap.label(this, actions[i]);
+            labels[i] = actions[i] == null ? "Mở ứng dụng…" : Config.label(this, actions[i]);
         }
         new AlertDialog.Builder(this)
-                .setTitle(KeyMap.keyName(key) + " — bấm " + clicks + " lần")
+                .setTitle(Config.keyName(key) + " — bấm " + clicks + " lần")
                 .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         if (actions[which] == null) {
                             chooseApp(key, clicks);
                         } else {
-                            KeyMap.set(MainActivity.this, key, clicks, actions[which]);
+                            Config.set(SettingsActivity.this, key, clicks, actions[which]);
                             updateSlots();
                         }
                     }
@@ -189,7 +203,7 @@ public class MainActivity extends Activity {
                     @Override public void onClick(DialogInterface d, int which) {
                         ResolveInfo r = apps.get(which);
                         ComponentName cn = new ComponentName(r.activityInfo.packageName, r.activityInfo.name);
-                        KeyMap.set(MainActivity.this, key, clicks, KeyMap.APP_PREFIX + cn.flattenToString());
+                        Config.set(SettingsActivity.this, key, clicks, Config.APP_PREFIX + cn.flattenToString());
                         updateSlots();
                     }
                 })
@@ -198,7 +212,7 @@ public class MainActivity extends Activity {
     }
 
     private void showLog() {
-        final String text = AppLog.dump();
+        final String text = Config.readLog(this);
         TextView tv = new TextView(this);
         tv.setTextIsSelectable(true);
         tv.setTypeface(Typeface.MONOSPACE);

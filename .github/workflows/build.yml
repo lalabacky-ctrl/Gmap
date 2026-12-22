@@ -6,30 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  # App AutoKey (màn hình gán nút).
-  app:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Build
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk AutoKey.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: AutoKey
-          path: AutoKey.apk
-
-  # AutoKeyServer đã sửa để chuyển phím MODE / GELLY sang app (xem tools/autokeyserver).
-  autokeyserver:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,10 +19,10 @@ jobs:
       - name: Tạo khóa platform
         run: bash tools/tao-khoa-platform.sh tai
 
-      - name: Vá AutoKeyServer
-        run: python3 tools/autokeyserver/patch.py AutoKeyServer-va.apk
+      - name: Build AutoKey.apk
+        run: python3 patch.py AutoKey.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AutoKeyServer-va
-          path: AutoKeyServer-va.apk
+          name: AutoKey
+          path: AutoKey.apk

@@ -1,0 +1,219 @@
+package vn.cockpit.keyhook;
+
+import android.app.ActivityManager;
+import android.app.Application;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+import android.os.UserHandle;
+import android.util.Log;
+
+import com.flyme.auto.keyserver.handler.HomeKeyHandler;
+import com.flyme.auto.keyserver.handler.ModeKeyHandler;
+import com.flyme.auto.keyserver.manager.AVMManager;
+import com.flyme.auto.keyserver.utils.BinderUtil;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Phần thêm vào AutoKeyServer: đếm số lần bấm MODE / GELLY và làm việc đã gán.
+ *
+ * Mọi hàm được AutoKeyServer gọi đều bắt lỗi: nó giữ toàn bộ phím vô lăng nên không được phép sập.
+ */
+public final class KeyHook {
+    private static final String TAG = "AutoKey";
+    /** Lệnh từ màn hình cài đặt gửi sang tiến trình xử lý phím. */
+    static final String COMMAND = "vn.cockpit.autokey.DO";
+    /** Chỉ app hệ thống có quyền này, nên app khác không gửi lệnh được. */
+    private static final String PERMISSION = "android.permission.INTERACT_ACROSS_USERS_FULL";
+    private static final int PRESS = 1;
+    private static final int RELEASE = 2;
+
+    private static final Map<String, ClickCounter> COUNTERS = new HashMap<>();
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final ClickCounter.Timer TIMER = new ClickCounter.Timer() {
+        @Override public void post(Runnable r, long delayMs) {
+            MAIN.postDelayed(r, delayMs);
+        }
+
+        @Override public void cancel(Runnable r) {
+            MAIN.removeCallbacks(r);
+        }
+    };
+
+    private KeyHook() {
+    }
+
+    /**
+     * Gọi ở đầu Application.onCreate.
+     *
+     * @return true nếu đây là tiến trình của màn hình cài đặt: KHÔNG được khởi động phần phím,
+     *         nếu không mỗi phím sẽ bị xử lý hai lần.
+     */
+    public static boolean init(Context context) {
+        if (isSettingsProcess()) return true;
+        try {
+            register(context);
+        } catch (Throwable t) {
+            Log.w(TAG, "không đăng ký được bộ nhận lệnh", t);
+        }
+        return false;
+    }
+
+    /**
+     * Gọi cho mỗi sự kiện của nút MODE / GELLY.
+     *
+     * @return false = chưa gán gì cho nút này, AutoKeyServer làm việc mặc định như cũ
+     */
+    public static boolean claim(Context context, final String key, final int state) {
+        try {
+            final Context app = context.getApplicationContext();
+            final boolean claimed = Config.claims(app, key);
+            note(app, Config.keyName(key)
+                    + (state == PRESS ? " nhấn" : state == RELEASE ? " nhả" : " (" + state + ")")
+                    + (claimed ? "" : " — để xe xử lý"));
+            if (!claimed) return false;
+            MAIN.post(new Runnable() {
+                @Override public void run() {
+                    try {
+                        onKey(app, key, state);
+                    } catch (Throwable t) {
+                        Log.w(TAG, "lỗi khi đếm phím", t);
+                    }
+                }
+            });
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "lỗi khi nhận phím, để xe xử lý", t);
+            return false;
+        }
+    }
+
+    private static void note(Context app, String line) {
+        Log.i(TAG, line);
+        try {
+            Config.log(app, line);
+        } catch (Throwable t) {
+            Log.w(TAG, "không ghi được nhật ký", t);
+        }
+    }
+
+    private static void onKey(Context app, String key, int state) {
+        ClickCounter counter = counter(app, key);
+        if (state == PRESS) counter.press(Config.maxClicks(app, key), Config.window(app));
+        else if (state == RELEASE) counter.release(Config.window(app));
+    }
+
+    private static ClickCounter counter(final Context app, final String key) {
+        ClickCounter c = COUNTERS.get(key);
+        if (c == null) {
+            c = new ClickCounter(TIMER, new ClickCounter.Listener() {
+                @Override public void onClicks(int count) {
+                    try {
+                        String action = Config.get(app, key, count);
+                        note(app, Config.keyName(key) + " bấm " + count + " lần → " + action);
+                        run(app, key, action);
+                    } catch (Throwable t) {
+                        note(app, "lỗi: " + t);
+                    }
+                }
+            });
+            COUNTERS.put(key, c);
+        }
+        return c;
+    }
+
+    private static void run(Context app, String key, String action) throws Exception {
+        if (Config.DEFAULT.equals(action)) {
+            replayDefault(app, key);
+        } else if (Config.GO_HOME.equals(action)) {
+            replayDefault(app, Config.HOME);
+        } else if (Config.CAMERA_360.equals(action)) {
+            AVMManager.INSTANCE.controlAVM();
+        } else if (action.startsWith(Config.APP_PREFIX)) {
+            launch(app, action.substring(Config.APP_PREFIX.length()));
+        }
+    }
+
+    /** Chạy lại đúng việc mặc định của nút bằng mã gốc của AutoKeyServer. */
+    private static void replayDefault(Context context, String key) {
+        if (Config.MODE.equals(key)) {
+            ModeKeyHandler handler = new ModeKeyHandler();
+            handler.onDisposeDefault(context, PRESS);
+            handler.onDisposeDefault(context, RELEASE); // nhả ngay = bấm ngắn
+        } else {
+            new HomeKeyHandler().onDisposeDefault(context, PRESS);
+        }
+    }
+
+    private static void launch(Context context, String component) throws Exception {
+        ComponentName name = ComponentName.unflattenFromString(component);
+        if (name == null || !canStartApp()) return;
+        Intent i = new Intent(Intent.ACTION_MAIN);
+        i.addCategory(Intent.CATEGORY_LAUNCHER);
+        i.setComponent(name);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        try {
+            // Mở cho người dùng đang ngồi trước màn hình (đầu máy ô tô có thể khác người dùng 0).
+            int id = (Integer) ActivityManager.class.getMethod("getCurrentUser").invoke(null);
+            Context.class.getMethod("startActivityAsUser", Intent.class, UserHandle.class)
+                    .invoke(context, i, UserHandle.getUserHandleForUid(id * 100000));
+        } catch (NoSuchMethodException e) {
+            context.startActivity(i);
+        }
+    }
+
+    /** Giống xe: đang số lùi mà camera 360 toàn màn hình thì không mở gì đè lên. */
+    private static boolean canStartApp() {
+        try {
+            return BinderUtil.Companion.enableStartAPP();
+        } catch (Throwable t) {
+            Log.w(TAG, "không hỏi được trạng thái số lùi", t);
+            return true;
+        }
+    }
+
+    private static boolean isSettingsProcess() {
+        try {
+            return Application.getProcessName().endsWith(":autokey");
+        } catch (Throwable t) {
+            Log.w(TAG, "không đọc được tên tiến trình (uid " + Process.myUid() + ")", t);
+            return false;
+        }
+    }
+
+    private static void register(Context context) {
+        BroadcastReceiver receiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent intent) {
+                try {
+                    String cmd = intent.getStringExtra("cmd");
+                    if ("ping".equals(cmd)) {
+                        if (isOrderedBroadcast()) setResultCode(1);
+                    } else if ("avm".equals(cmd)) {
+                        AVMManager.INSTANCE.controlAVM();
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "lỗi khi làm lệnh", t);
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(COMMAND);
+        try {
+            // Nhận lệnh từ mọi người dùng (hàm ẩn của Android, app hệ thống gọi được).
+            UserHandle all = (UserHandle) UserHandle.class.getField("ALL").get(null);
+            Context.class.getMethod("registerReceiverAsUser", BroadcastReceiver.class, UserHandle.class,
+                    IntentFilter.class, String.class, Handler.class)
+                    .invoke(context, receiver, all, filter, PERMISSION, null);
+        } catch (Exception e) {
+            Log.w(TAG, "registerReceiverAsUser không dùng được", e);
+            context.registerReceiver(receiver, filter, PERMISSION, null);
+        }
+    }
+}

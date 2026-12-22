@@ -1,4 +1,4 @@
-package vn.cockpit.autokey;
+package vn.cockpit.keyhook;
 
 /**
  * Đếm số lần bấm liên tiếp của một nút (1, 2, 3 lần).
