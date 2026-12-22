@@ -1,8 +1,11 @@
-package vn.cockpit.gmaps;
+package vn.cockpit.autokey;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -26,7 +29,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /** Màn hình gán nút vô lăng: bấm 1 / 2 / 3 lần để mở app hoặc camera 360. */
-public class KeysActivity extends Activity {
+public class MainActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private final List<Button> slots = new ArrayList<>();
     private TextView status;
@@ -35,7 +38,7 @@ public class KeysActivity extends Activity {
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
-            KeyServer.ping(KeysActivity.this, new KeyServer.PingResult() {
+            KeyServer.ping(MainActivity.this, new KeyServer.PingResult() {
                 @Override public void done(boolean ok) {
                     connected = ok;
                     updateStatus();
@@ -55,6 +58,11 @@ public class KeysActivity extends Activity {
         int pad = dp(20);
         root.setPadding(pad, pad, pad, pad);
         scroll.addView(root);
+
+        TextView appTitle = text(root, 24);
+        appTitle.setText("AutoKey");
+        appTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        appTitle.setPadding(0, 0, 0, dp(12));
 
         status = text(root, 16);
         status.setLineSpacing(0, 1.2f);
@@ -81,7 +89,7 @@ public class KeysActivity extends Activity {
         gap.setPadding(0, dp(12), 0, 0);
         windowBtn = button(root, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                KeyMap.cycleWindow(KeysActivity.this);
+                KeyMap.cycleWindow(MainActivity.this);
                 updateWindow();
             }
         });
@@ -89,15 +97,19 @@ public class KeysActivity extends Activity {
 
         button(root, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                KeyServer.run(KeysActivity.this, KeyMap.MODE, KeyMap.CAMERA_360);
+                KeyServer.run(MainActivity.this, KeyMap.MODE, KeyMap.CAMERA_360);
                 if (!Boolean.TRUE.equals(connected)) toast("Chưa kết nối AutoKeyServer");
             }
         }).setText("Thử mở / tắt camera 360");
 
+        button(root, new View.OnClickListener() {
+            @Override public void onClick(View v) { showLog(); }
+        }).setText("Nhật ký");
+
         TextView help = text(root, 14);
         help.setPadding(0, dp(16), 0, 0);
         help.setText("Lưu ý:\n"
-                + "• Cần cài AutoKeyServer bản GMap (file AutoKeyServer-GMap.apk) rồi khởi động lại đầu máy.\n"
+                + "• Cần cài AutoKeyServer bản vá (file AutoKeyServer-va.apk) rồi khởi động lại đầu máy.\n"
                 + "• Nút nào để nguyên (1 lần: Như xe, 2 và 3 lần: Không làm gì) thì xe xử lý như cũ.\n"
                 + "• Đã gán bấm 2 hoặc 3 lần thì bấm 1 lần chậm hơn một chút, vì app chờ xem bạn có bấm tiếp không.\n"
                 + "• Đang số lùi và camera 360 đang toàn màn hình thì không mở app khác.");
@@ -119,23 +131,10 @@ public class KeysActivity extends Activity {
     }
 
     private void updateStatus() {
-        StringBuilder sb = new StringBuilder("• AutoKeyServer bản GMap: ");
+        StringBuilder sb = new StringBuilder("• AutoKeyServer bản vá: ");
         sb.append(connected == null ? "đang kiểm tra…" : connected ? "ĐÃ KẾT NỐI" : "CHƯA KẾT NỐI");
         sb.append("\n• Phím gần nhất: ").append(KeyReceiver.sLast.isEmpty() ? "—" : KeyReceiver.sLast);
-        if (!getPackageName().endsWith(".hethong") && installed("vn.cockpit.gmaps.hethong")) {
-            sb.append("\n• CHÚ Ý: máy đang cài cả bản hệ thống. Phím chỉ được gửi cho bản hệ thống, "
-                    + "hãy gán nút ở bản đó.");
-        }
         status.setText(sb.toString());
-    }
-
-    private boolean installed(String pkg) {
-        try {
-            getPackageManager().getPackageInfo(pkg, 0);
-            return true;
-        } catch (PackageManager.NameNotFoundException e) {
-            return false;
-        }
     }
 
     private void updateSlots() {
@@ -164,7 +163,7 @@ public class KeysActivity extends Activity {
                         if (actions[which] == null) {
                             chooseApp(key, clicks);
                         } else {
-                            KeyMap.set(KeysActivity.this, key, clicks, actions[which]);
+                            KeyMap.set(MainActivity.this, key, clicks, actions[which]);
                             updateSlots();
                         }
                     }
@@ -190,8 +189,31 @@ public class KeysActivity extends Activity {
                     @Override public void onClick(DialogInterface d, int which) {
                         ResolveInfo r = apps.get(which);
                         ComponentName cn = new ComponentName(r.activityInfo.packageName, r.activityInfo.name);
-                        KeyMap.set(KeysActivity.this, key, clicks, KeyMap.APP_PREFIX + cn.flattenToString());
+                        KeyMap.set(MainActivity.this, key, clicks, KeyMap.APP_PREFIX + cn.flattenToString());
                         updateSlots();
+                    }
+                })
+                .setNegativeButton("Đóng", null)
+                .show();
+    }
+
+    private void showLog() {
+        final String text = AppLog.dump();
+        TextView tv = new TextView(this);
+        tv.setTextIsSelectable(true);
+        tv.setTypeface(Typeface.MONOSPACE);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tv.setPadding(dp(16), dp(12), dp(16), dp(12));
+        tv.setText(text.isEmpty() ? "(chưa có)" : text);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(tv);
+        new AlertDialog.Builder(this)
+                .setTitle("Nhật ký")
+                .setView(sv)
+                .setPositiveButton("Sao chép", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("nhat ky", text));
                     }
                 })
                 .setNegativeButton("Đóng", null)

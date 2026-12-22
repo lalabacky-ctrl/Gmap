@@ -1,4 +1,4 @@
-package vn.cockpit.gmaps;
+package vn.cockpit.autokey;
 
 import android.util.Log;
 
@@ -9,7 +9,7 @@ import java.util.Locale;
 
 /** Nhật ký trong app (giữ 400 dòng gần nhất) để xem và gửi khi cần sửa lỗi. */
 public final class AppLog {
-    private static final String TAG = "GMapsDongHo";
+    private static final String TAG = "AutoKey";
     private static final int MAX = 400;
     private static final ArrayDeque<String> LINES = new ArrayDeque<>();
     private static final SimpleDateFormat FMT = new SimpleDateFormat("HH:mm:ss", Locale.ROOT);

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Vá AutoKeyServer để chuyển phím MODE / GELLY sang app GMaps.
+"""Vá AutoKeyServer để chuyển phím MODE / GELLY sang app AutoKey.
 
 Đầu vào: bản AutoKeyServer đã vá cho Coon, lấy từ kho g-e-n-v/coon-hub (kiểm tra SHA-256).
-Đầu ra:  AutoKeyServer-GMap.apk, ký bằng khóa platform (keys/platform.p12).
+Đầu ra:  AutoKeyServer-va.apk, ký bằng khóa platform (keys/platform.p12).
 
 Cần: ANDROID_HOME (build-tools, platforms), JDK, Maven.
 Cách dùng: python3 tools/autokeyserver/patch.py [file_ra.apk]
@@ -23,7 +23,7 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122201
+NEW_VERSION = 2026122202
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -72,7 +72,8 @@ def forward_method(handler, key):
 
 
 def main():
-    out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "AutoKeyServer-GMap.apk").resolve()
+    out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "AutoKeyServer-va.apk").resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
     sdk = pathlib.Path(os.environ["ANDROID_HOME"])
     build_tools = newest(sdk / "build-tools")
     android_jar = newest(sdk / "platforms") / "android.jar"

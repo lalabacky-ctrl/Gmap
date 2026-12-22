@@ -1,4 +1,4 @@
-package vn.cockpit.gmaps;
+package vn.cockpit.autokey;
 
 /**
  * Đếm số lần bấm liên tiếp của một nút (1, 2, 3 lần).

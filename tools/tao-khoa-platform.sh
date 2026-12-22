@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Tạo keys/platform.p12 từ khóa platform (platform.pk8 + platform.x509.pem) để ký bản "hệ thống".
+# Tạo keys/platform.p12 từ khóa platform (platform.pk8 + platform.x509.pem) để ký AutoKeyServer đã vá.
 #
-# Đầu máy ECARX/Geely mà Sunray chạy được dùng khóa THỬ của AOSP (công khai trong mã nguồn Android,
+# Đầu máy ECARX/Geely (AutoKeyServer của xe) dùng khóa THỬ của AOSP (công khai trong mã nguồn Android,
 # thư mục build/target/product/security). Cách lấy:
 #   - Chạy script với tham số "tai" để tự tải từ android.googlesource.com, hoặc
 #   - Tự chép platform.pk8 và platform.x509.pem vào thư mục keys/ rồi chạy script không tham số.
-# Script kiểm tra dấu vân tay chứng chỉ phải TRÙNG với chứng chỉ ký Sunray, sai thì dừng.
+# Script kiểm tra dấu vân tay chứng chỉ phải TRÙNG với chứng chỉ ký AutoKeyServer, sai thì dừng.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p keys
@@ -25,7 +25,7 @@ fi
 GOT=$(openssl x509 -in keys/platform.x509.pem -noout -fingerprint -sha1 | sed 's/.*=//' | tr 'a-f' 'A-F')
 echo "SHA-1 chứng chỉ: $GOT"
 if [ "$GOT" != "$EXPECTED_SHA1" ]; then
-  echo "KHÔNG trùng chứng chỉ của Sunray ($EXPECTED_SHA1). Dừng lại."; exit 1
+  echo "KHÔNG trùng chứng chỉ của đầu máy ($EXPECTED_SHA1). Dừng lại."; exit 1
 fi
 
 openssl pkcs8 -inform DER -nocrypt -in keys/platform.pk8 -out keys/platform.key.pem

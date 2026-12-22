@@ -1,4 +1,4 @@
-package vn.cockpit.gmaps;
+package vn.cockpit.autokey;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -14,7 +14,7 @@ import java.util.Map;
  * Trả mã kết quả khác 0 = app nhận nút này, xe không làm việc mặc định nữa.
  */
 public class KeyReceiver extends BroadcastReceiver {
-    private static final String ACTION = "vn.cockpit.gmaps.HARD_KEY";
+    private static final String ACTION = "vn.cockpit.autokey.HARD_KEY";
     private static final int PRESS = 1;
     private static final int RELEASE = 2;
 

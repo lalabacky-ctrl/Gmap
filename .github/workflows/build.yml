@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  # App AutoKey (màn hình gán nút).
+  app:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,28 +17,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Tạo khóa platform (cho bản hệ thống)
-        continue-on-error: true
-        run: bash tools/tao-khoa-platform.sh tai
-
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleThuongRelease assembleHeThongRelease
-
-      - name: Gom file APK
-        run: |
-          mkdir -p out
-          cp app/build/outputs/apk/thuong/release/*.apk out/GMapsDongHo-thuong.apk
-          cp app/build/outputs/apk/heThong/release/*.apk out/GMapsDongHo-hethong.apk
-          # nếu tên file có "unsigned" là chưa ký khóa platform -> không cài được bản hệ thống
-          ls app/build/outputs/apk/heThong/release/
-          ls -la out
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk AutoKey.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GMapsDongHo-apk
-          path: out/*.apk
+          name: AutoKey
+          path: AutoKey.apk
 
   # AutoKeyServer đã sửa để chuyển phím MODE / GELLY sang app (xem tools/autokeyserver).
   autokeyserver:
@@ -54,9 +43,9 @@ jobs:
         run: bash tools/tao-khoa-platform.sh tai
 
       - name: Vá AutoKeyServer
-        run: python3 tools/autokeyserver/patch.py AutoKeyServer-GMap.apk
+        run: python3 tools/autokeyserver/patch.py AutoKeyServer-va.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AutoKeyServer-GMap
-          path: AutoKeyServer-GMap.apk
+          name: AutoKeyServer-va
+          path: AutoKeyServer-va.apk

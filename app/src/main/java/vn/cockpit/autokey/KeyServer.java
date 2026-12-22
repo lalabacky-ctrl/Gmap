@@ -1,4 +1,4 @@
-package vn.cockpit.gmaps;
+package vn.cockpit.autokey;
 
 import android.app.Activity;
 import android.content.BroadcastReceiver;

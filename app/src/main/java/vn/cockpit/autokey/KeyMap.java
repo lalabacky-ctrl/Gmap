@@ -1,7 +1,8 @@
-package vn.cockpit.gmaps;
+package vn.cockpit.autokey;
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 
 /** Cài đặt: mỗi nút vô lăng bấm 1 / 2 / 3 lần thì làm gì. */
@@ -23,6 +24,10 @@ final class KeyMap {
 
     private KeyMap() {}
 
+    private static SharedPreferences sp(Context c) {
+        return c.getApplicationContext().getSharedPreferences("cai_dat", Context.MODE_PRIVATE);
+    }
+
     static boolean isKnown(String key) {
         return MODE.equals(key) || HOME.equals(key);
     }
@@ -32,11 +37,11 @@ final class KeyMap {
     }
 
     static String get(Context c, String key, int clicks) {
-        return Prefs.sp(c).getString(pref(key, clicks), clicks == 1 ? DEFAULT : NONE);
+        return sp(c).getString(pref(key, clicks), clicks == 1 ? DEFAULT : NONE);
     }
 
     static void set(Context c, String key, int clicks, String action) {
-        Prefs.sp(c).edit().putString(pref(key, clicks), action).apply();
+        sp(c).edit().putString(pref(key, clicks), action).apply();
     }
 
     private static String pref(String key, int clicks) {
@@ -59,14 +64,14 @@ final class KeyMap {
     }
 
     static int window(Context c) {
-        return Prefs.sp(c).getInt(WINDOW, 400);
+        return sp(c).getInt(WINDOW, 400);
     }
 
     static void cycleWindow(Context c) {
         int cur = window(c);
         int idx = 0;
         for (int i = 0; i < WINDOWS.length; i++) if (WINDOWS[i] == cur) idx = i;
-        Prefs.put(c, WINDOW, WINDOWS[(idx + 1) % WINDOWS.length]);
+        sp(c).edit().putInt(WINDOW, WINDOWS[(idx + 1) % WINDOWS.length]).apply();
     }
 
     /** Tên hiển thị của một việc đã gán. */

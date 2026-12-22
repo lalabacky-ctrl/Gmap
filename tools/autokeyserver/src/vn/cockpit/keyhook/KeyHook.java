@@ -6,7 +6,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Process;
 import android.os.UserHandle;
@@ -18,16 +17,15 @@ import com.flyme.auto.keyserver.manager.AVMManager;
 import com.flyme.auto.keyserver.utils.BinderUtil;
 
 /**
- * Phần thêm vào AutoKeyServer: chuyển phím MODE / GELLY sang app GMaps và làm hộ app
+ * Phần thêm vào AutoKeyServer: chuyển phím MODE / GELLY sang app AutoKey và làm hộ app
  * những việc cần quyền hệ thống.
  *
  * Mọi hàm đều bắt lỗi: AutoKeyServer giữ toàn bộ phím vô lăng nên không được phép sập.
  */
 public final class KeyHook {
     private static final String TAG = "KeyHook";
-    private static final String ACTION_KEY = "vn.cockpit.gmaps.HARD_KEY";
-    /** Bản hệ thống đứng trước: nếu cài cả hai thì phím gửi cho bản đó. */
-    private static final String[] APPS = {"vn.cockpit.gmaps.hethong", "vn.cockpit.gmaps"};
+    private static final String APP = "vn.cockpit.autokey";
+    private static final String ACTION_KEY = APP + ".HARD_KEY";
 
     private KeyHook() {
     }
@@ -40,8 +38,8 @@ public final class KeyHook {
         i.putExtra("key", key);
         i.putExtra("state", state);
         i.addFlags(Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
+        i.setPackage(APP);
         try {
-            i.setPackage(target(context));
             context.sendOrderedBroadcastAsUser(i, currentUser(), null, fallback, null, 0, null, null);
         } catch (Throwable t) {
             Log.w(TAG, "gửi phím cho người dùng hiện tại lỗi", t);
@@ -51,25 +49,14 @@ public final class KeyHook {
 
     /** Gọi một lần lúc AutoKeyServer khởi động: chờ lệnh từ app. */
     public static void init(Context context) {
-        for (String pkg : APPS) {
-            try {
-                register(context, pkg);
-            } catch (Throwable t) {
-                Log.w(TAG, "không đăng ký được cho " + pkg, t);
-            }
-        }
-    }
-
-    private static String target(Context context) {
         try {
-            context.getPackageManager().getPackageInfo(APPS[0], 0);
-            return APPS[0];
-        } catch (PackageManager.NameNotFoundException e) {
-            return APPS[1];
+            register(context);
+        } catch (Throwable t) {
+            Log.w(TAG, "không đăng ký được bộ nhận lệnh", t);
         }
     }
 
-    private static void register(Context context, String pkg) {
+    private static void register(Context context) {
         BroadcastReceiver receiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent intent) {
@@ -90,9 +77,9 @@ public final class KeyHook {
                 }
             }
         };
-        IntentFilter filter = new IntentFilter(pkg + ".DO");
+        IntentFilter filter = new IntentFilter(APP + ".DO");
         // Chỉ app có quyền này (cùng chữ ký với app khai báo quyền) mới gửi lệnh được.
-        String permission = pkg + ".permission.KEY_CMD";
+        String permission = APP + ".permission.KEY_CMD";
         try {
             // Nhận lệnh từ mọi người dùng (hàm ẩn của Android, app ký khóa platform gọi được).
             UserHandle all = (UserHandle) UserHandle.class.getField("ALL").get(null);
