@@ -62,6 +62,21 @@ public final class KeyHook {
     }
 
     /**
+     * Gọi phần xử lý phím dậy, giống lúc xe khởi động. Đang chạy rồi thì gọi thêm cũng không sao.
+     * Phải là người dùng 0 như xe, kẻo thành hai bản cùng xử lý phím.
+     */
+    static void wake(Context c) {
+        Intent service = new Intent("com.geely.action.BOOT_KET_SERVICE_APP")
+                .setClassName(c, "com.flyme.auto.keyserver.service.AutoKeyService");
+        try {
+            Context.class.getMethod("startServiceAsUser", Intent.class, UserHandle.class)
+                    .invoke(c, service, UserHandle.getUserHandleForUid(0));
+        } catch (Exception e) {
+            Log.w(TAG, "không gọi được phần xử lý phím dậy", e);
+        }
+    }
+
+    /**
      * Gọi ở đầu Application.onCreate.
      *
      * @return true nếu đây là tiến trình của màn hình cài đặt: KHÔNG được khởi động phần phím,

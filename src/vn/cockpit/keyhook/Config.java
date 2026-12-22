@@ -10,6 +10,7 @@ import android.provider.Settings;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Cài đặt: mỗi nút vô lăng bấm 1 / 2 / 3 lần thì làm gì.
@@ -34,10 +35,16 @@ final class Config {
     /** Trong nhật ký: app nhận lệnh của nút nhạc. */
     static final String PLAYER_PREFIX = "phat:";
 
+    /** Nhịp bấm: chờ lần bấm kế tiếp bao lâu (ms) và tên gọi. */
     static final int[] WINDOWS = {300, 400, 500, 700};
+    private static final String[] WINDOW_NAMES = {"Nhanh", "Vừa", "Chậm", "Rất chậm"};
     private static final String WINDOW = "autokey_thoi_gian_cho";
     private static final String LOG = "autokey_nhat_ky";
     private static final int LOG_LINES = 40;
+    /** Dòng thô: nút nhấn xuống, nhả ra, đang giữ. Kết quả của lần bấm nằm ở dòng khác. */
+    private static final Pattern RAW = Pattern.compile("[^→]*( nhấn| nhả( — .*)?| \\(\\d+\\)( — .*)?)");
+    /** Lúc máy vừa lên, app chưa mở được cũng phải tìm ra, kẻo hiện tên gói thay cho tên app. */
+    static final int ANY_APP = PackageManager.MATCH_DIRECT_BOOT_AWARE | PackageManager.MATCH_DIRECT_BOOT_UNAWARE;
 
     private Config() {}
 
@@ -49,6 +56,11 @@ final class Config {
             case PREVIOUS: return "Nút bài trước";
             default: return "Nút dừng / phát";
         }
+    }
+
+    /** Việc xe vẫn làm khi bấm nút này. */
+    static String factoryJob(String key) {
+        return MODE.equals(key) ? "Đổi nguồn nhạc" : "Về màn hình chính";
     }
 
     static String get(Context c, String key, int clicks) {
@@ -84,11 +96,14 @@ final class Config {
         return Settings.Global.getInt(c.getContentResolver(), WINDOW, 400);
     }
 
-    static void cycleWindow(Context c) {
-        int cur = window(c);
-        int idx = 0;
-        for (int i = 0; i < WINDOWS.length; i++) if (WINDOWS[i] == cur) idx = i;
-        Settings.Global.putInt(c.getContentResolver(), WINDOW, WINDOWS[(idx + 1) % WINDOWS.length]);
+    static void setWindow(Context c, int ms) {
+        Settings.Global.putInt(c.getContentResolver(), WINDOW, ms);
+    }
+
+    static String windowName(int ms) {
+        int i = WINDOWS.length - 1;
+        while (i > 0 && ms < WINDOWS[i]) i--;
+        return WINDOW_NAMES[i];
     }
 
     /** Ghi một dòng nhật ký, giữ lại các dòng gần nhất. */
@@ -109,10 +124,21 @@ final class Config {
         return v == null ? "" : v;
     }
 
-    /** Dòng nhật ký mới nhất, rỗng nếu chưa có. */
-    static String lastLine(Context c) {
-        String log = readLog(c).trim();
-        return log.substring(log.lastIndexOf('\n') + 1);
+    static boolean isRaw(String line) {
+        return RAW.matcher(line).matches();
+    }
+
+    /** Dòng mới nhất trong nhật ký, rỗng nếu chưa có. */
+    static String lastLine(String log) {
+        String all = log.trim();
+        return all.substring(all.lastIndexOf('\n') + 1);
+    }
+
+    /** Dòng mới nhất báo kết quả một lần bấm, rỗng nếu chưa có. */
+    static String lastResult(String log) {
+        String[] lines = log.split("\n");
+        for (int i = lines.length - 1; i >= 0; i--) if (!isRaw(lines[i])) return lines[i];
+        return "";
     }
 
     /** Địa chỉ để theo dõi khi nhật ký có dòng mới. */
@@ -122,7 +148,7 @@ final class Config {
 
     /** Tên hiển thị của một việc đã gán. */
     static String label(Context c, String action) {
-        if (DEFAULT.equals(action)) return "Như xe (mặc định)";
+        if (DEFAULT.equals(action)) return "Như xe";
         if (NONE.equals(action)) return "Không làm gì";
         if (CAMERA_360.equals(action)) return "Mở / tắt camera 360";
         if (GO_HOME.equals(action)) return "Về màn hình chính";
@@ -131,9 +157,9 @@ final class Config {
             if (cn != null) {
                 PackageManager pm = c.getPackageManager();
                 try {
-                    return "Mở " + pm.getActivityInfo(cn, 0).loadLabel(pm);
+                    return "Mở " + pm.getActivityInfo(cn, ANY_APP).loadLabel(pm);
                 } catch (PackageManager.NameNotFoundException e) {
-                    return "Mở " + cn.getPackageName() + " (chưa cài)";
+                    return "App đã gỡ (" + cn.getPackageName() + ")";
                 }
             }
         }

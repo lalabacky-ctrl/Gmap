@@ -7,6 +7,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -27,7 +28,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -65,11 +68,14 @@ public class SettingsActivity extends Activity {
     private static final int BAD = 0xFFFF7A6B;
     /** Cỡ màn hình lúc thiết kế. Mọi kích thước nhân theo màn hình thật nên màn nào cũng cùng một bố cục. */
     private static final float DESIGN_WIDTH = 1280, DESIGN_HEIGHT = 680;
+    /** Đã gọi phần xử lý phím dậy mà chừng này giây chưa thấy trả lời thì báo là chưa chạy. */
+    private static final int START_SECONDS = 10;
 
     /** Một ô "bấm mấy lần" trên màn hình. */
     private static final class Slot {
         String key;
         int clicks;
+        TextView caption;
         TextView value;
         TextView arrow;
         ImageView icon;
@@ -93,15 +99,19 @@ public class SettingsActivity extends Activity {
     private TextView last;
     private TextView windowBtn;
     private WheelView wheel;
-    private Boolean connected;
-    private String lastLine;
+    private boolean connected;
+    /** Số lần hỏi liên tiếp mà phần xử lý phím không trả lời. */
+    private int silentPings;
+    private String lastLog;
+    /** Chữ trong hộp nhật ký, null khi hộp không mở. */
+    private TextView logView;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             ping();
             showLastLine();
             // Chưa chạy thì hỏi liên tục để báo sớm, đang chạy thì hỏi thưa thôi.
-            h.postDelayed(this, Boolean.TRUE.equals(connected) ? 5000 : 1000);
+            h.postDelayed(this, connected ? 5000 : 1000);
         }
     };
 
@@ -153,10 +163,9 @@ public class SettingsActivity extends Activity {
         row.addView(wheel, middle);
         buildKey(row, Config.MODE, WheelView.MODE_COLOR);
 
-        TextView help = text(root, 14, 0xFF77819A);
+        TextView help = text(root, 16, MUTED);
         help.setGravity(Gravity.CENTER_HORIZONTAL);
-        help.setText("Để nguyên thì nút chạy như xe   ·   Gán bấm 2–3 lần thì bấm 1 lần chậm hơn một nhịp"
-                + "   ·   Số lùi với camera 360 toàn màn hình thì không mở app đè lên");
+        help.setText("Chạm một ô để chọn việc cho nút   ·   Nút  <  >  và con lăn tự điều khiển YouTube, app nhạc đang phát");
 
         setContentView(root);
     }
@@ -183,16 +192,13 @@ public class SettingsActivity extends Activity {
         last.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         windowBtn = ghost(bar, "", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Config.cycleWindow(SettingsActivity.this);
-                updateWindow();
-            }
+            @Override public void onClick(View v) { chooseWindow(); }
         });
         updateWindow();
         ghost(bar, "Thử camera 360", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 sendBroadcast(command("avm"));
-                if (!Boolean.TRUE.equals(connected)) toast("Phần xử lý phím chưa chạy");
+                if (!connected) toast("Phần xử lý phím chưa chạy");
             }
         });
         ghost(bar, "Nhật ký", new View.OnClickListener() {
@@ -251,7 +257,8 @@ public class SettingsActivity extends Activity {
             LinearLayout words = column();
             words.setPadding(px(16), 0, px(12), 0);
             card.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            text(words, 13, MUTED).setText("Bấm " + n + " lần");
+            slot.caption = text(words, 14, MUTED);
+            slot.caption.setText("Bấm " + n + " lần");
             slot.value = text(words, 21, TEXT);
             slot.value.setTypeface(medium());
             slot.value.setSingleLine();
@@ -269,7 +276,8 @@ public class SettingsActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updateSlots();
-        lastLine = null; // dòng đọc đầu tiên là chuyện cũ, không nháy nút
+        lastLog = null; // lần đọc đầu tiên là chuyện cũ, không nháy nút
+        silentPings = 0;
         getContentResolver().registerContentObserver(Config.logUri(), false, logWatch);
         h.post(refresh);
     }
@@ -282,26 +290,37 @@ public class SettingsActivity extends Activity {
     }
 
     private void setConnected(boolean now) {
-        if (connected != null && connected == now) return;
         connected = now;
-        showStatus(now ? "Đang chạy" : "Chưa chạy — khởi động lại đầu máy", now ? OK : BAD);
+        if (now) {
+            silentPings = 0;
+            showStatus("Đang chạy", OK);
+            return;
+        }
+        if (silentPings == 0) KeyHook.wake(this);
+        boolean starting = silentPings++ < START_SECONDS;
+        showStatus(starting ? "Đang khởi động…" : "Chưa chạy — khởi động lại đầu máy", starting ? MUTED : BAD);
     }
 
     private void showStatus(String s, int color) {
-        status.setText("●  " + s);
+        String text = "●  " + s;
+        if (text.contentEquals(status.getText())) return; // không đổi thì khỏi vẽ lại
+        status.setText(text);
         status.setTextColor(color);
         status.setBackground(rounded(color & 0x00FFFFFF | 0x1A000000, 20, 0));
     }
 
     /** Hiện lần bấm gần nhất. Có dòng mới thì nháy đúng nút đó trên hình vô lăng. */
     private void showLastLine() {
-        String line = Config.lastLine(this);
-        if (line.equals(lastLine)) return;
-        if (lastLine != null) {
+        String log = Config.readLog(this);
+        if (log.equals(lastLog)) return;
+        if (lastLog != null) {
+            String line = Config.lastLine(log);
             for (String key : Config.KEYS) if (line.contains(Config.keyName(key))) wheel.flash(key);
         }
-        lastLine = line;
-        last.setText(line.isEmpty() ? "Bấm thử nút trên vô lăng để kiểm tra" : "Gần nhất  " + line);
+        lastLog = log;
+        String result = Config.lastResult(log);
+        last.setText(result.isEmpty() ? "Bấm thử nút trên vô lăng để kiểm tra" : "Gần nhất  " + result);
+        if (logView != null) logView.setText(colored(log));
     }
 
     /** Hiện việc đã gán. Tên và icon phải mở file của app khác nên đọc ở luồng phụ. */
@@ -321,7 +340,10 @@ public class SettingsActivity extends Activity {
     }
 
     private void showSlot(Slot slot, String action, String label, Drawable icon) {
-        slot.value.setText(label);
+        boolean factory = Config.DEFAULT.equals(action);
+        boolean empty = slot.clicks > 1 && Config.NONE.equals(action);
+        slot.caption.setText("Bấm " + slot.clicks + " lần" + (factory ? "  ·  như xe" : ""));
+        slot.value.setText(factory ? Config.factoryJob(slot.key) : empty ? "Chưa gán" : label);
         slot.value.setTextColor(Config.NONE.equals(action) ? FAINT : TEXT);
         slot.icon.setImageDrawable(icon);
         slot.icon.setVisibility(icon == null ? View.GONE : View.VISIBLE);
@@ -333,15 +355,16 @@ public class SettingsActivity extends Activity {
         if (!action.startsWith(Config.APP_PREFIX)) return null;
         ComponentName cn = ComponentName.unflattenFromString(action.substring(Config.APP_PREFIX.length()));
         if (cn == null) return null;
+        PackageManager pm = getPackageManager();
         try {
-            return getPackageManager().getActivityIcon(cn);
+            return pm.getActivityInfo(cn, Config.ANY_APP).loadIcon(pm);
         } catch (PackageManager.NameNotFoundException e) {
             return null;
         }
     }
 
     private void updateWindow() {
-        windowBtn.setText("Chờ " + Config.window(this) + " ms");
+        windowBtn.setText("Nhịp bấm: " + Config.windowName(Config.window(this)));
     }
 
     // ---------------- hộp chọn ----------------
@@ -352,22 +375,18 @@ public class SettingsActivity extends Activity {
         LinearLayout list = column();
         String current = Config.get(this, slot.key, slot.clicks);
         int accent = Config.MODE.equals(slot.key) ? WheelView.MODE_COLOR : WheelView.GELLY_COLOR;
-        String[] actions = {Config.DEFAULT, Config.NONE, Config.CAMERA_360, Config.GO_HOME, null};
+        // Nút GELLY theo xe đã là về màn hình chính, không hiện hai dòng giống nhau.
+        boolean gelly = Config.HOME.equals(slot.key);
+        if (gelly && Config.GO_HOME.equals(current)) current = Config.DEFAULT;
+        String[] actions = {null, Config.CAMERA_360, Config.GO_HOME, Config.DEFAULT, Config.NONE};
         for (final String action : actions) {
+            if (gelly && Config.GO_HOME.equals(action)) continue;
             boolean selected = action == null ? current.startsWith(Config.APP_PREFIX) : action.equals(current);
-            LinearLayout item = new LinearLayout(this);
-            item.setGravity(Gravity.CENTER_VERTICAL);
-            item.setPadding(px(18), px(14), px(18), px(14));
-            item.setBackground(ripple(rounded(selected ? accent & 0x00FFFFFF | 0x1F000000 : 0, 14, 0), 14));
-            item.setClickable(true);
-            item.setFocusable(true);
-            list.addView(item);
-            TextView label = text(item, 20, TEXT);
-            label.setText(action == null ? "Mở ứng dụng…" : Config.label(this, action));
-            label.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            TextView mark = text(item, 20, accent);
-            mark.setText(selected ? "✓" : action == null ? "›" : "");
-            item.setOnClickListener(new View.OnClickListener() {
+            String name = action == null ? "Mở ứng dụng…"
+                    : Config.DEFAULT.equals(action) ? Config.factoryJob(slot.key) + " (như xe)"
+                    : Config.NONE.equals(action) && slot.clicks > 1 ? "Không gán"
+                    : Config.label(this, action);
+            choice(list, name, selected ? "✓" : action == null ? "›" : "", selected, accent, new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     if (action == null) {
                         chooseApp(dialog, slot);
@@ -378,9 +397,59 @@ public class SettingsActivity extends Activity {
                 }
             });
         }
+        show(dialog, Config.keyName(slot.key) + "  ·  bấm " + slot.clicks + " lần", scrolling(list), 560,
+                slot.clicks == 1 ? null : hint("Gán ô này thì bấm 1 lần sẽ chậm hơn một nhịp."));
+    }
+
+    private void chooseWindow() {
+        final Dialog dialog = new Dialog(this);
+        LinearLayout list = column();
+        int current = Config.window(this);
+        for (final int ms : Config.WINDOWS) {
+            boolean selected = ms == current;
+            choice(list, Config.windowName(ms) + "  ·  chờ 0," + ms / 100 + " giây", selected ? "✓" : "", selected,
+                    WheelView.MODE_COLOR, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Config.setWindow(SettingsActivity.this, ms);
+                    updateWindow();
+                    dialog.dismiss();
+                }
+            });
+        }
+        show(dialog, "Nhịp bấm 2–3 lần", scrolling(list), 560,
+                hint("Bấm 2–3 lần mà hay bị tính thành 1 lần thì chọn chậm hơn."));
+    }
+
+    /** Một dòng để chọn. Dòng đang dùng có nền màu. */
+    private void choice(LinearLayout list, String name, String mark, boolean selected, int accent, View.OnClickListener l) {
+        LinearLayout item = new LinearLayout(this);
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(px(18), px(14), px(18), px(14));
+        item.setBackground(ripple(rounded(selected ? accent & 0x00FFFFFF | 0x1F000000 : 0, 14, 0), 14));
+        item.setClickable(true);
+        item.setFocusable(true);
+        item.setOnClickListener(l);
+        list.addView(item);
+        TextView label = text(item, 20, TEXT);
+        label.setText(name);
+        label.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        text(item, 20, accent).setText(mark);
+    }
+
+    private ScrollView scrolling(View content) {
         ScrollView scroll = new ScrollView(this);
-        scroll.addView(list);
-        show(dialog, Config.keyName(slot.key) + "  ·  bấm " + slot.clicks + " lần", scroll, 560, null);
+        scroll.addView(content);
+        return scroll;
+    }
+
+    /** Hàng dưới cùng của hộp: lời giải thích nằm bên trái nút Đóng. */
+    private LinearLayout hint(String s) {
+        LinearLayout row = new LinearLayout(this);
+        TextView t = text(row, 15, MUTED);
+        t.setText(s);
+        t.setPadding(px(18), 0, px(12), 0);
+        t.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        return row;
     }
 
     private void assign(Slot slot, String action) {
@@ -465,7 +534,7 @@ public class SettingsActivity extends Activity {
         PackageManager pm = getPackageManager();
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         List<App> found = new ArrayList<>();
-        for (ResolveInfo r : pm.queryIntentActivities(launcher, 0)) {
+        for (ResolveInfo r : pm.queryIntentActivities(launcher, Config.ANY_APP)) {
             ComponentName name = new ComponentName(r.activityInfo.packageName, r.activityInfo.name);
             String id = name.flattenToString() + " " + r.activityInfo.applicationInfo.sourceDir;
             App app = old.get(id);
@@ -499,24 +568,38 @@ public class SettingsActivity extends Activity {
     }
 
     private void showLog() {
-        final String log = Config.readLog(this);
-        TextView tv = new TextView(this);
-        tv.setTextIsSelectable(true);
-        tv.setTypeface(Typeface.MONOSPACE);
-        tv.setTextColor(MUTED);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 14 * unit);
-        tv.setText(log.isEmpty() ? "(chưa có)" : log);
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(tv);
-        LinearLayout actions = new LinearLayout(this);
+        logView = new TextView(this);
+        logView.setTextSize(TypedValue.COMPLEX_UNIT_PX, 16 * unit);
+        logView.setLineSpacing(px(4), 1);
+        logView.setPadding(px(18), 0, px(18), 0);
+        logView.setMinHeight(px(300)); // đang mở mà bấm nút thì có thêm dòng, để sẵn chỗ
+        logView.setText(colored(Config.readLog(this)));
+        LinearLayout actions = hint("Bấm nút trên vô lăng là hiện thêm ngay ở đây.");
         ghost(actions, "Sao chép", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("nhat ky", log));
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("nhat ky", Config.readLog(SettingsActivity.this)));
                 toast("Đã chép nhật ký");
             }
         });
-        show(new Dialog(this), "Nhật ký", scroll, 820, actions);
+        Dialog dialog = new Dialog(this);
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override public void onDismiss(DialogInterface d) { logView = null; }
+        });
+        show(dialog, "Nhật ký", scrolling(logView), 820, actions);
+    }
+
+    /** Dòng mới nhất nằm trên cùng. Dòng có kết quả thì sáng, dòng nhấn / nhả thì mờ. */
+    private static CharSequence colored(String log) {
+        if (log.isEmpty()) return "Chưa có gì.";
+        SpannableStringBuilder all = new SpannableStringBuilder();
+        String[] lines = log.split("\n");
+        for (int i = lines.length - 1; i >= 0; i--) {
+            int start = all.length();
+            all.append(lines[i]).append('\n');
+            all.setSpan(new ForegroundColorSpan(Config.isRaw(lines[i]) ? FAINT : TEXT), start, all.length(), 0);
+        }
+        return all;
     }
 
     /** Hộp nổi bo góc: tiêu đề, nội dung, hàng nút dưới cùng. Hộp đang mở thì thay nội dung. */
@@ -535,7 +618,7 @@ public class SettingsActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         LinearLayout bottom = actions != null ? actions : new LinearLayout(this);
-        bottom.setGravity(Gravity.END);
+        bottom.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         bottom.setPadding(0, px(12), 0, 0);
         ghost(bottom, "Đóng", new View.OnClickListener() {
             @Override public void onClick(View v) { dialog.dismiss(); }

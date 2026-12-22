@@ -1,6 +1,6 @@
-"""Sửa AndroidManifest.xml dạng nhị phân: thêm màn hình "AutoKey" và tăng versionCode.
+"""Sửa AndroidManifest.xml dạng nhị phân: thêm màn hình "AutoKey", chỗ nhận tin vừa cài đè, và tăng versionCode.
 
-Chỉ sửa đúng hai chỗ này, phần còn lại của manifest giữ nguyên từng byte (trừ số thứ tự chuỗi).
+Chỉ sửa đúng ba chỗ này, phần còn lại của manifest giữ nguyên từng byte (trừ số thứ tự chuỗi).
 """
 import struct
 
@@ -146,6 +146,24 @@ class Manifest:
         return bytearray(struct.pack("<HHIIIII", END, 16, 24, line, NONE, NONE, self.string(tag)))
 
     def add_launcher_activity(self, name, label, process):
+        self._add("activity", [
+            ("theme", ATTR_THEME, TYPE_REFERENCE, THEME_BLACK_NO_TITLE_BAR),
+            ("label", ATTR_LABEL, TYPE_STRING, label),
+            ("name", ATTR_NAME, TYPE_STRING, name),
+            ("exported", ATTR_EXPORTED, TYPE_BOOLEAN, True),
+            ("process", ATTR_PROCESS, TYPE_STRING, process),
+            ("configChanges", ATTR_CONFIG_CHANGES, TYPE_FLAGS, CONFIG_CHANGES),
+        ], "android.intent.action.MAIN", "android.intent.category.LAUNCHER")
+
+    def add_receiver(self, name, action, process):
+        self._add("receiver", [
+            ("name", ATTR_NAME, TYPE_STRING, name),
+            ("exported", ATTR_EXPORTED, TYPE_BOOLEAN, False),
+            ("process", ATTR_PROCESS, TYPE_STRING, process),
+        ], action)
+
+    def _add(self, tag, attrs, action, category=None):
+        """Thêm một thành phần có đúng một intent-filter vào cuối <application>."""
         ends = [i for i, c in enumerate(self.chunks) if self._tag(c) == (END, "application")]
         if len(ends) != 1:
             raise ValueError("Không tìm thấy </application>")
@@ -156,20 +174,11 @@ class Manifest:
         self.attribute("process", ATTR_PROCESS)
         self.attribute("configChanges", ATTR_CONFIG_CHANGES)
 
-        def named(tag, value):
-            return [self._start(tag, [("name", ATTR_NAME, TYPE_STRING, value)], line), self._end(tag, line)]
-
-        new = [self._start("activity", [
-            ("theme", ATTR_THEME, TYPE_REFERENCE, THEME_BLACK_NO_TITLE_BAR),
-            ("label", ATTR_LABEL, TYPE_STRING, label),
-            ("name", ATTR_NAME, TYPE_STRING, name),
-            ("exported", ATTR_EXPORTED, TYPE_BOOLEAN, True),
-            ("process", ATTR_PROCESS, TYPE_STRING, process),
-            ("configChanges", ATTR_CONFIG_CHANGES, TYPE_FLAGS, CONFIG_CHANGES),
-        ], line), self._start("intent-filter", [], line)]
-        new += named("action", "android.intent.action.MAIN")
-        new += named("category", "android.intent.category.LAUNCHER")
-        new += [self._end("intent-filter", line), self._end("activity", line)]
+        new = [self._start(tag, attrs, line), self._start("intent-filter", [], line)]
+        for inner, value in (("action", action), ("category", category)):
+            if value:
+                new += [self._start(inner, [("name", ATTR_NAME, TYPE_STRING, value)], line), self._end(inner, line)]
+        new += [self._end("intent-filter", line), self._end(tag, line)]
         self.chunks[at:at] = new
 
     # ---- ghi lại ----

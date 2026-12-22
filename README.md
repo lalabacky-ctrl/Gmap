@@ -16,6 +16,7 @@ Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳn
 - Nút nhạc gửi lệnh thẳng tới app cài thêm đang phát (thay vì chỉ gửi tới trung tâm nhạc của xe).
 - Thêm icon **AutoKey** để gán nút. Màn hình này chạy tiến trình riêng, có lỗi cũng không kéo theo
   phần xử lý phím.
+- Cài đè xong thì tự gọi phần xử lý phím chạy lại, thay vì chờ xe khởi động.
 
 Nút chưa gán gì thì xe xử lý y như cũ. Các nút khác (âm lượng, nghe gọi, giọng nói) không bị đụng tới,
 code giống hệt AutoKeyServer theo xe `26020313`.
@@ -38,9 +39,12 @@ hoặc `Nút bài kế → để xe xử lý (lý do)`.
 
 1. Tab **Actions** → lần chạy "Build APK" mới nhất → tải mục **AutoKey** (cuối trang), rồi giải nén.
 2. Cài `AutoKey.apk` đè lên AutoKeyServer (trình quản lý file, hoặc `adb install -r AutoKey.apk`).
-3. **Khởi động lại đầu máy.**
-4. Mở icon **AutoKey**. Góc trên bên trái phải là **● Đang chạy**.
-5. Bấm nút MODE trên vô lăng, nút đó phải nháy sáng trên hình. Rồi gán việc cho từng kiểu bấm.
+   Đừng gỡ bản cũ trước. Phần xử lý phím tự chạy lại, không cần khởi động lại đầu máy.
+3. Bấm **Mở** ngay trên màn hình cài xong, hoặc mở icon **AutoKey**. Góc trên bên trái phải là **● Đang chạy**.
+4. Bấm nút MODE trên vô lăng, nút đó phải nháy sáng trên hình.
+5. Chạm một ô, ví dụ **MODE · Bấm 2 lần** → **Mở ứng dụng…** → chọn app.
+
+Vẫn báo **Chưa chạy** thì khởi động lại đầu máy một lần.
 
 Không thấy icon trên màn hình thì mở bằng máy tính:
 
@@ -65,9 +69,10 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
 - Nếu đang dùng **Coon**, Coon sẽ không nhận được MODE / GELLY nữa.
 - Nếu Coon cài một bản AutoKeyServer mới hơn, nó ghi đè bản này và AutoKey mất.
 - Đã gán bấm 2 hoặc 3 lần thì bấm 1 lần chậm hơn khoảng nửa giây, vì phải chờ lần bấm kế tiếp.
+  Chỉnh ở **Nhịp bấm**: hay bị tính thiếu lần thì chọn chậm hơn, muốn bấm 1 lần ăn nhanh thì chọn nhanh hơn.
 - Giữ lâu (từ 1,2 giây) tính như bấm 1 lần. Riêng khi 1 lần đang để "Như xe": giữ lâu MODE không làm gì, giống xe.
 - Đang số lùi và camera 360 đang toàn màn hình thì không mở app khác.
-- Phím không ăn: mở **Nhật ký** trong AutoKey, chép lại gửi để sửa.
+- Phím không ăn: mở **Nhật ký** trong AutoKey, bấm thử vài lần, rồi **Sao chép** gửi để sửa.
 
 ## Chạy thử trên máy ảo
 
@@ -103,7 +108,7 @@ Máy không có KVM vẫn chạy được (chậm):
 | Chỗ | Là gì |
 | --- | --- |
 | `patch.py` | Tải APK gốc, sửa chỗ nhận nút và chỗ gửi lệnh nhạc, thêm mã và màn hình, ký lại |
-| `axml.py` | Thêm màn hình AutoKey vào manifest |
+| `axml.py` | Thêm vào manifest màn hình AutoKey và chỗ nhận tin vừa cài đè |
 | `arsc.py`, `icon/` | Đổi icon app sang icon AutoKey |
 | `src/` | Đếm số lần bấm, làm việc đã gán, chọn app cho nút nhạc, màn hình cài đặt |
 | `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon) |

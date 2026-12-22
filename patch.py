@@ -26,7 +26,7 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122208
+NEW_VERSION = 2026122209
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -41,6 +41,7 @@ MEDIA_CALLS = [("RightKeyHandler", "playNext", "V", 2),
                ("LeftKeyHandler$onPress$1", "playFastRewind", "V", 1),
                ("ConfirmKeyHandler", "getPlayState", "Ljava/lang/Integer;", 1)]
 SCREEN = "vn.cockpit.keyhook.SettingsActivity"
+UPDATED = "vn.cockpit.keyhook.UpdateReceiver"
 # Icon của APK gốc: mipmap (0x7f0c) mục 0 và 1 (vuông, tròn), mỗi mục 5 cỡ ảnh.
 ICON_TYPE, ICON_ENTRIES = 0x0C, (0, 1)
 ICON_IMAGES = ["res/YB.webp", "res/2-.webp", "res/pY.webp", "res/Vd.webp", "res/xC.webp",
@@ -210,6 +211,7 @@ def main():
                     manifest = axml.Manifest(data)
                     manifest.set_int("manifest", "versionCode", BASE_VERSION, NEW_VERSION)
                     manifest.add_launcher_activity(SCREEN, "AutoKey", ":autokey")
+                    manifest.add_receiver(UPDATED, "android.intent.action.MY_PACKAGE_REPLACED", ":autokey")
                     data = manifest.build()
                 elif info.filename == "resources.arsc":
                     data = arsc.repoint(data, ICON_IMAGES, ICON_FILE, ICON_TYPE, ICON_ENTRIES)
