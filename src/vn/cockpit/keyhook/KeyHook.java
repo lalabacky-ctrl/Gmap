@@ -40,6 +40,9 @@ public final class KeyHook {
     private static final int PRESS = 1;
     private static final int RELEASE = 2;
 
+    /** App đang chạy phần phím, null ở tiến trình của màn hình cài đặt. */
+    static volatile Context keyApp;
+
     private static final Map<String, ClickCounter> COUNTERS = new HashMap<>();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     /** Một luồng ghi nhật ký, tự tắt khi rảnh. */
@@ -66,6 +69,7 @@ public final class KeyHook {
      */
     public static boolean init(Context context) {
         if (isSettingsProcess()) return true;
+        keyApp = context;
         try {
             register(context);
         } catch (Throwable t) {
@@ -108,7 +112,7 @@ public final class KeyHook {
      *
      * @param action việc sắp làm, hoặc null
      */
-    private static void note(final Context app, final String line, final String action) {
+    static void note(final Context app, final String line, final String action) {
         Log.i(TAG, action == null ? line : line + " → " + action);
         final long at = System.currentTimeMillis();
         try {

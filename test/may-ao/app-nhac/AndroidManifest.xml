@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- targetSdk 25: để adb khởi động service lúc app chạy nền. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="test.nhac">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="25"/>
+    <application android:label="App nhạc giả">
+        <service android:name="test.nhac.Player" android:exported="true"/>
+    </application>
+</manifest>

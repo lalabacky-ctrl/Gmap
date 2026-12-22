@@ -22,6 +22,18 @@ public class Car {
 
     private static final CarPropertyManager PROPERTY = new CarPropertyManager();
     private static boolean injector;
+
+    static {
+        // AutoKeyServer nhận đời xe qua tên này: đặt cho máy ảo chạy đúng nhánh của IHU689G.
+        try {
+            java.lang.reflect.Field name = android.os.Build.class.getField("PRODUCT");
+            name.setAccessible(true);
+            name.set(null, "IHU689G");
+        } catch (ReflectiveOperationException e) {
+            Log.e("FakeCar", "khong doi duoc ten xe", e);
+        }
+    }
+
     private final ServiceConnection connection;
     private final Handler handler;
 
@@ -54,6 +66,11 @@ public class Car {
                         }, at);
                     }
                 }, new IntentFilter("test.fakecar.KEY"));
+                context.getApplicationContext().registerReceiver(new BroadcastReceiver() {
+                    @Override public void onReceive(Context c, Intent i) {
+                        xegia.NhacXe.dat(i.getIntExtra("state", 0));
+                    }
+                }, new IntentFilter("test.fakecar.NHAC"));
                 Log.i("FakeCar", "san sang nhan tin hieu nut");
             }
         }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vá AutoKeyServer: gán nút MODE / GELLY bấm 1/2/3 lần, thêm màn hình "AutoKey".
+"""Vá AutoKeyServer: gán nút MODE / GELLY bấm 1/2/3 lần, nút nhạc điều khiển thẳng app đang phát, thêm màn hình "AutoKey".
 
 Đầu vào: bản AutoKeyServer đã vá cho Coon, lấy từ kho g-e-n-v/coon-hub (kiểm tra SHA-256).
 Đầu ra:  AutoKey.apk (vẫn là com.flyme.auto.keyserver), ký bằng khóa platform (keys/platform.p12).
@@ -26,12 +26,20 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122207
+NEW_VERSION = 2026122208
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
 PKG = "com/flyme/auto/keyserver"
 HOOK = "Lvn/cockpit/keyhook/KeyHook;"
+MEDIA = "Lvn/cockpit/keyhook/MediaKeys;"
+# Chỗ các nút nhạc gọi trung tâm nhạc của xe: lớp, hàm, số lần gọi.
+CENTER = f"L{PKG}/interf/IMediaCenterManager;"
+MEDIA_CALLS = [("RightKeyHandler", "playNext", "V", 2),
+               ("LeftKeyHandler", "playPrevious", "V", 2),
+               ("RightKeyHandler$onPress$1", "playFastForward", "V", 1),
+               ("LeftKeyHandler$onPress$1", "playFastRewind", "V", 1),
+               ("ConfirmKeyHandler", "getPlayState", "Ljava/lang/Integer;", 1)]
 SCREEN = "vn.cockpit.keyhook.SettingsActivity"
 # Icon của APK gốc: mipmap (0x7f0c) mục 0 và 1 (vuông, tròn), mỗi mục 5 cỡ ảnh.
 ICON_TYPE, ICON_ENTRIES = 0x0C, (0, 1)
@@ -64,11 +72,11 @@ def newest(folder):
     return max((p for p in folder.iterdir() if p.is_dir()), key=number)
 
 
-def edit(path, pattern, replacement):
+def edit(path, pattern, replacement, count=1):
     text = path.read_text(encoding="utf-8")
     new, n = re.subn(pattern, lambda m: replacement(m), text, flags=re.S)
-    if n != 1:
-        sys.exit(f"Không vá được {path.name}: tìm thấy {n} chỗ (cần đúng 1). Bản gốc đã khác.")
+    if n != count:
+        sys.exit(f"Không vá được {path.name}: tìm thấy {n} chỗ (cần đúng {count}). Bản gốc đã khác.")
     path.write_text(new, encoding="utf-8")
 
 
@@ -152,7 +160,7 @@ def main():
         run(build_tools / "d8", "--min-api", "28", "--lib", android_jar, "--classpath", stubs,
             "--output", dex, *sorted(hook.rglob("*.class")))
 
-        # 2. Sửa 3 chỗ trong classes.dex
+        # 2. Sửa vài chỗ trong classes.dex: lúc khởi động, nút MODE / GELLY, nút nhạc
         with zipfile.ZipFile(base) as z:
             if "classes3.dex" in z.namelist():
                 sys.exit("APK gốc đã có classes3.dex. Bản gốc đã khác.")
@@ -176,6 +184,14 @@ def main():
     return-void
 
     :autokey_keys""")
+        # Nút nhạc: gọi hàm cùng tên của MediaKeys, app đang phát không nhận thì nó gọi lại trung tâm nhạc của xe.
+        for handler, method, result, count in MEDIA_CALLS:
+            edit(smali / PKG / f"handler/{handler}.smali",
+                 rf"invoke-interface (\{{\w+\}}), {re.escape(f'{CENTER}->{method}(){result}')}",
+                 lambda m: f"invoke-static {m.group(1)}, {MEDIA}->{method}({CENTER}){result}", count)
+        edit(smali / PKG / "entity/AutoMediaControlCallback.smali",
+             r"(\.method public onPlaybackStateChanged\((Lecarx/[\w/]+/PlaybackState;)\)V(?:(?!\.end method).)*?)return-void",
+             lambda m: f"{m.group(1)}invoke-static {{p1}}, {MEDIA}->carState({m.group(2)})V\n\n    return-void")
         new_dex = tmp / "classes.new.dex"
         run("java", "-cp", tools, "com.android.tools.smali.smali.Main", "a", "-a", "28",
             "-o", new_dex, smali)

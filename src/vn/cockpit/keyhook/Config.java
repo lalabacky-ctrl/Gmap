@@ -21,7 +21,9 @@ final class Config {
     static final String MODE = "mode";
     /** Nút GELLY: AutoKeyServer gọi là "home". */
     static final String HOME = "home";
-    static final String[] KEYS = {MODE, HOME};
+    /** Cụm nút nhạc: không gán được, chỉ để ghi nhật ký và nháy trên hình vô lăng. */
+    static final String NEXT = "next", PREVIOUS = "previous", PLAY = "play";
+    static final String[] KEYS = {MODE, HOME, NEXT, PREVIOUS, PLAY};
     static final int MAX_CLICKS = 3;
 
     static final String DEFAULT = "mac_dinh";
@@ -29,6 +31,8 @@ final class Config {
     static final String CAMERA_360 = "cam360";
     static final String GO_HOME = "man_hinh_chinh";
     static final String APP_PREFIX = "app:";
+    /** Trong nhật ký: app nhận lệnh của nút nhạc. */
+    static final String PLAYER_PREFIX = "phat:";
 
     static final int[] WINDOWS = {300, 400, 500, 700};
     private static final String WINDOW = "autokey_thoi_gian_cho";
@@ -38,7 +42,13 @@ final class Config {
     private Config() {}
 
     static String keyName(String key) {
-        return MODE.equals(key) ? "Nút MODE" : "Nút GELLY";
+        switch (key) {
+            case MODE: return "Nút MODE";
+            case HOME: return "Nút GELLY";
+            case NEXT: return "Nút bài kế";
+            case PREVIOUS: return "Nút bài trước";
+            default: return "Nút dừng / phát";
+        }
     }
 
     static String get(Context c, String key, int clicks) {
@@ -125,6 +135,15 @@ final class Config {
                 } catch (PackageManager.NameNotFoundException e) {
                     return "Mở " + cn.getPackageName() + " (chưa cài)";
                 }
+            }
+        }
+        if (action.startsWith(PLAYER_PREFIX)) {
+            String name = action.substring(PLAYER_PREFIX.length());
+            PackageManager pm = c.getPackageManager();
+            try {
+                return pm.getApplicationInfo(name, 0).loadLabel(pm).toString();
+            } catch (PackageManager.NameNotFoundException e) {
+                return name;
             }
         }
         return action;

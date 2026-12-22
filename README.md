@@ -3,6 +3,8 @@
 Gán **nút vô lăng** trên đầu máy ECARX/Geely (IHU689G): bấm 1, 2 hoặc 3 lần để mở một ứng dụng,
 mở/tắt camera 360, về màn hình chính, hoặc không làm gì. Dùng được hai nút **MODE** và **GELLY**.
 
+Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳng app đang phát như YouTube, Spotify.
+
 **Chưa thử trên xe thật.** Đã chạy thử trên máy ảo Android 9 với "xe giả".
 
 ## Một file APK
@@ -11,11 +13,26 @@ mở/tắt camera 360, về màn hình chính, hoặc không làm gì. Dùng đ�
 [coon-hub](https://github.com/g-e-n-v/coon-hub) (bản `2026111301`), sửa thêm:
 
 - Phím MODE / GELLY được đếm số lần bấm rồi làm việc đã gán (thay vì gửi sang Coon).
+- Nút nhạc gửi lệnh thẳng tới app cài thêm đang phát (thay vì chỉ gửi tới trung tâm nhạc của xe).
 - Thêm icon **AutoKey** để gán nút. Màn hình này chạy tiến trình riêng, có lỗi cũng không kéo theo
   phần xử lý phím.
 
-Nút chưa gán gì thì xe xử lý y như cũ. Các nút khác (âm lượng, chuyển bài, dừng / phát, nghe gọi,
-giọng nói) không bị đụng tới, code giống hệt AutoKeyServer theo xe `26020313`.
+Nút chưa gán gì thì xe xử lý y như cũ. Các nút khác (âm lượng, nghe gọi, giọng nói) không bị đụng tới,
+code giống hệt AutoKeyServer theo xe `26020313`.
+
+## Nút nhạc
+
+| Lúc bấm | Lệnh vào đâu |
+| --- | --- |
+| App cài thêm (YouTube, Spotify…) đang phát | App đó |
+| Nhạc, đài, Bluetooth của xe đang phát | Xe, như cũ |
+| Không cái nào đang phát | Cái phát sau cùng |
+| Đang gọi điện, dùng CarPlay, chỉnh HUD | Xe, như cũ |
+
+Giữ bài kế / bài trước thì tua, nếu app có tua. YouTube không có nên giữ nút không làm gì.
+
+Muốn biết lệnh vào đâu, mở **Nhật ký** trong AutoKey: `Nút bài kế → YouTube ReVanced`,
+hoặc `Nút bài kế → để xe xử lý (lý do)`.
 
 ## Cài
 
@@ -50,8 +67,6 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
 - Đã gán bấm 2 hoặc 3 lần thì bấm 1 lần chậm hơn khoảng nửa giây, vì phải chờ lần bấm kế tiếp.
 - Giữ lâu (từ 1,2 giây) tính như bấm 1 lần. Riêng khi 1 lần đang để "Như xe": giữ lâu MODE không làm gì, giống xe.
 - Đang số lùi và camera 360 đang toàn màn hình thì không mở app khác.
-- Chuyển bài và dừng / phát: AutoKeyServer gửi lệnh tới trung tâm nhạc của xe, trung tâm đó mới điều khiển
-  app đang phát. AutoKeyServer không có gì riêng cho YouTube, nên YouTube nghe nút hay không là do xe.
 - Phím không ăn: mở **Nhật ký** trong AutoKey, chép lại gửi để sửa.
 
 ## Chạy thử trên máy ảo
@@ -71,6 +86,15 @@ adb shell am startservice -n com.flyme.auto.keyserver/.service.AutoKeyService
 bash test/may-ao/kich-ban.sh
 ```
 
+Thử nút nhạc thì cài thêm hai app nhạc giả, một cái đóng vai YouTube, một cái đóng vai app theo xe:
+
+```
+bash test/may-ao/app-nhac/build.sh app-nhac-gia keys/platform.p12
+adb install -r app-nhac-gia/test.youtube.apk
+adb install -r app-nhac-gia/com.flyme.auto.testmusic.apk
+bash test/may-ao/kich-ban-nhac.sh
+```
+
 Máy không có KVM vẫn chạy được (chậm):
 `ANDROID_I_WANT_MY_TCG=yes emulator -avd hu9 -accel off -no-window`.
 
@@ -78,13 +102,13 @@ Máy không có KVM vẫn chạy được (chậm):
 
 | Chỗ | Là gì |
 | --- | --- |
-| `patch.py` | Tải APK gốc, sửa 3 chỗ, thêm mã và màn hình, ký lại |
+| `patch.py` | Tải APK gốc, sửa chỗ nhận nút và chỗ gửi lệnh nhạc, thêm mã và màn hình, ký lại |
 | `axml.py` | Thêm màn hình AutoKey vào manifest |
 | `arsc.py`, `icon/` | Đổi icon app sang icon AutoKey |
-| `src/` | Đếm số lần bấm, làm việc đã gán, màn hình cài đặt |
+| `src/` | Đếm số lần bấm, làm việc đã gán, chọn app cho nút nhạc, màn hình cài đặt |
 | `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon) |
 | `stubs/` | Khai báo giả các lớp có sẵn trong AutoKeyServer, chỉ để biên dịch |
-| `test/may-ao/` | "Xe giả" và kịch bản chạy thử trên máy ảo |
+| `test/may-ao/` | "Xe giả", app nhạc giả và kịch bản chạy thử trên máy ảo |
 
 Build trên máy tính: `bash tools/tao-khoa-platform.sh tai`, rồi `python3 patch.py`
 (cần JDK, Maven, Android SDK trong `ANDROID_HOME`).
