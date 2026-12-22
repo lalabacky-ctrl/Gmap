@@ -106,7 +106,7 @@ public final class KeyHook {
 
     private static void onKey(Context app, String key, int state) {
         ClickCounter counter = counter(app, key);
-        if (state == PRESS) counter.press(Config.maxClicks(app, key), Config.window(app));
+        if (state == PRESS) counter.press(Config.maxClicks(app, key));
         else if (state == RELEASE) counter.release(Config.window(app));
     }
 
@@ -114,11 +114,14 @@ public final class KeyHook {
         ClickCounter c = COUNTERS.get(key);
         if (c == null) {
             c = new ClickCounter(TIMER, new ClickCounter.Listener() {
-                @Override public void onClicks(int count) {
+                @Override public void onClicks(int count, boolean longHold) {
                     try {
                         String action = Config.get(app, key, count);
-                        note(app, Config.keyName(key) + " bấm " + count + " lần → " + action);
-                        run(app, key, action);
+                        // Xe: giữ lâu MODE thì không đổi nguồn âm. GELLY thì về màn hình chính như thường.
+                        boolean skip = longHold && Config.DEFAULT.equals(action) && Config.MODE.equals(key);
+                        note(app, Config.keyName(key) + (longHold ? " giữ lâu" : " bấm " + count + " lần")
+                                + " → " + (skip ? "không làm gì (như xe)" : action));
+                        if (!skip) run(app, key, action);
                     } catch (Throwable t) {
                         note(app, "lỗi: " + t);
                     }

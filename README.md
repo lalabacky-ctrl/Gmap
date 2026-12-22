@@ -3,7 +3,7 @@
 Gán **nút vô lăng** trên đầu máy ECARX/Geely (IHU689G): bấm 1, 2 hoặc 3 lần để mở một ứng dụng,
 mở/tắt camera 360, về màn hình chính, hoặc không làm gì. Dùng được hai nút **MODE** và **GELLY**.
 
-**Chưa thử trên xe thật.** Mã đã build và chạy thử mô phỏng trên máy tính.
+**Chưa thử trên xe thật.** Đã chạy thử trên máy ảo Android 9 với "xe giả".
 
 ## Một file APK
 
@@ -47,9 +47,29 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
 - Nếu đang dùng **Coon**, Coon sẽ không nhận được MODE / GELLY nữa.
 - Nếu Coon cài một bản AutoKeyServer mới hơn, nó ghi đè bản này và AutoKey mất.
 - Đã gán bấm 2 hoặc 3 lần thì bấm 1 lần chậm hơn khoảng nửa giây, vì phải chờ lần bấm kế tiếp.
-- Với nút đã gán, giữ lâu được tính như bấm 1 lần.
+- Giữ lâu (từ 1,2 giây) tính như bấm 1 lần. Riêng khi 1 lần đang để "Như xe": giữ lâu MODE không làm gì, giống xe.
 - Đang số lùi và camera 360 đang toàn màn hình thì không mở app khác.
 - Phím không ăn: mở **Nhật ký** trong AutoKey, chép lại gửi để sửa.
+
+## Chạy thử trên máy ảo
+
+Máy ảo Android 9 bản AOSP dùng cùng khóa platform nên cài được APK. Nó thiếu thư viện `android.car`
+và `com.ecarx.xui` của xe, nên `test/may-ao/` ghép thêm một "xe giả" để bắn tín hiệu nút.
+**Chỉ dùng cho máy ảo, đừng cài bản xe giả lên ô tô.**
+
+```
+sdkmanager "emulator" "platform-tools" "system-images;android-28;default;x86_64"
+avdmanager create avd -n hu9 -k "system-images;android-28;default;x86_64"
+emulator -avd hu9 &
+python3 patch.py
+bash test/may-ao/build.sh AutoKey.apk AutoKey-xe-gia.apk keys/platform.p12
+adb root && adb install -r AutoKey-xe-gia.apk
+adb shell am startservice -n com.flyme.auto.keyserver/.service.AutoKeyService
+bash test/may-ao/kich-ban.sh
+```
+
+Máy không có KVM vẫn chạy được (chậm):
+`ANDROID_I_WANT_MY_TCG=yes emulator -avd hu9 -accel off -no-window`.
 
 ## Mã nguồn
 
@@ -59,6 +79,7 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
 | `axml.py` | Thêm icon AutoKey vào manifest |
 | `src/` | Đếm số lần bấm, làm việc đã gán, màn hình cài đặt |
 | `stubs/` | Khai báo giả các lớp có sẵn trong AutoKeyServer, chỉ để biên dịch |
+| `test/may-ao/` | "Xe giả" và kịch bản chạy thử trên máy ảo |
 
 Build trên máy tính: `bash tools/tao-khoa-platform.sh tai`, rồi `python3 patch.py`
 (cần JDK, Maven, Android SDK trong `ANDROID_HOME`).
