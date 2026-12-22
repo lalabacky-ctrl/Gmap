@@ -9,6 +9,12 @@
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Phím vô lăng: chỉ app ký cùng khóa mới được gửi lệnh sang AutoKeyServer. -->
+    <permission
+        android:name="${applicationId}.permission.KEY_CMD"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.permission.KEY_CMD" />
+
     <application
         android:allowBackup="false"
         android:icon="@android:drawable/ic_dialog_map"
@@ -29,6 +35,22 @@
             android:name=".TeachActivity"
             android:exported="false"
             android:label="Dạy hướng rẽ" />
+
+        <activity
+            android:name=".KeysActivity"
+            android:exported="false"
+            android:label="Phím vô lăng" />
+
+        <!-- Nhận phím do AutoKeyServer chuyển sang. Quyền bắt buộc bên gửi là hệ thống. -->
+        <receiver
+            android:name=".KeyReceiver"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
+            tools:ignore="ProtectedPermissions">
+            <intent-filter>
+                <action android:name="vn.cockpit.gmaps.HARD_KEY" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".MapsListenerService"

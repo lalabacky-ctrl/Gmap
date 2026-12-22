@@ -1,8 +1,9 @@
 # Google Maps → Đồng hồ
 
 App Android nhỏ, giao diện tiếng Việt, dành cho đầu máy ECARX trên xe Geely (loại mà Sunray chạy được).
-App đọc chỉ đường của **Google Maps** rồi hiện lên **màn hình đồng hồ (cockpit / DIM)**.
-Chỉ có phần dẫn đường. Không có HUD, điều hòa, chẩn đoán ECU hay các phần khác của Sunray.
+App đọc chỉ đường của **Google Maps** rồi hiện lên **màn hình đồng hồ (cockpit / DIM)**,
+và gán **nút vô lăng** bấm 1 / 2 / 3 lần để mở app hoặc camera 360 (xem [Phím vô lăng](#phím-vô-lăng)).
+Không có HUD, điều hòa, chẩn đoán ECU hay các phần khác của Sunray.
 
 ## App lấy gì từ Sunray
 
@@ -70,6 +71,52 @@ Cách 2: **Android Studio trên máy tính**
 - **Tự đoán hướng rẽ từ hình**: tắt đi thì hình chưa dạy sẽ không hiện mũi tên.
 - **Độ dài tên đường**: Tự động / 6 / 10 / 13 / 20 / không giới hạn.
 - **Gửi mã**: gửi một mã hướng rẽ bất kỳ (ví dụ 141–152, 184–188) để xem đồng hồ vẽ hình gì.
+
+## Phím vô lăng
+
+Gán cho hai nút **MODE** và **GELLY**: bấm 1, 2 hoặc 3 lần để mở một ứng dụng, mở/tắt camera 360,
+về màn hình chính, hoặc không làm gì.
+
+**Chưa thử trên xe thật.** Mã đã build và chạy thử mô phỏng trên máy tính.
+
+### Cách hoạt động
+
+AutoKeyServer là app hệ thống của xe, nhận mọi phím vô lăng. App này không thay thế nó.
+File `AutoKeyServer-GMap.apk` là bản AutoKeyServer đã vá trong
+[coon-hub](https://github.com/g-e-n-v/coon-hub) (bản `2026111301`), sửa thêm:
+
+- Phím MODE / GELLY gửi sang app này (thay vì sang Coon).
+- Nhận lệnh từ app để mở camera 360, mở app, hoặc chạy lại việc mặc định của nút.
+
+Nút chưa gán gì, hoặc app không cài, thì xe xử lý y như cũ.
+
+### Cài
+
+1. Tải `AutoKeyServer-GMap.apk` (tab **Actions** → lần chạy "Build APK" → mục **AutoKeyServer-GMap**).
+2. Cài đè lên AutoKeyServer trên đầu máy (trình quản lý file, hoặc `adb install -r AutoKeyServer-GMap.apk`).
+3. **Khởi động lại đầu máy.**
+4. Cài bản app mới, mở app → **Gán nút**. Dòng đầu phải là **ĐÃ KẾT NỐI**.
+5. Bấm nút MODE trên vô lăng, dòng "Phím gần nhất" phải đổi theo. Rồi gán việc cho từng kiểu bấm.
+
+### Gỡ, quay về bản gốc
+
+Gỡ bản cập nhật của AutoKeyServer rồi khởi động lại đầu máy, xe dùng lại bản có sẵn:
+
+```
+adb uninstall com.flyme.auto.keyserver
+```
+
+### Lưu ý
+
+- Nếu đang dùng **Coon**, Coon sẽ không nhận được MODE / GELLY nữa.
+- Nếu Coon cài một bản AutoKeyServer mới hơn, nó ghi đè bản này và phần gán nút ngừng chạy.
+- Đã gán bấm 2 hoặc 3 lần thì bấm 1 lần chậm hơn khoảng nửa giây, vì app chờ lần bấm kế tiếp.
+- Cài cả hai bản app (thường và hệ thống) thì phím chỉ gửi cho bản hệ thống.
+- Với nút đã gán, giữ lâu được tính như bấm 1 lần.
+- Bản vá dựa trên AutoKeyServer `26020313`. Đầu máy chạy bản khác (ví dụ `260107718`) thì cài xong
+  phải thử lại **tất cả** nút vô lăng (âm lượng, chuyển bài, nghe gọi, giọng nói). Có nút lỗi thì gỡ ra.
+- Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer → Gỡ bản cập nhật.
+- Phím không ăn: mở **Nhật ký**, chép các dòng `PHÍM:` gửi lại để sửa.
 
 ## Giới hạn
 

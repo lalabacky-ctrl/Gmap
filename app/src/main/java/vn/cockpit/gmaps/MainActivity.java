@@ -75,6 +75,13 @@ public class MainActivity extends Activity {
         });
         updateWindowLabel();
 
+        section(root, "Phím vô lăng");
+        button(root, "Gán nút: mở app, camera 360 (bấm 1 / 2 / 3 lần)", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, KeysActivity.class));
+            }
+        });
+
         section(root, "Quyền và kết nối");
         button(root, "Cấp quyền đọc thông báo", new View.OnClickListener() {
             @Override public void onClick(View v) { requestAccess(); }
