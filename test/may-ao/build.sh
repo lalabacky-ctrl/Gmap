@@ -13,7 +13,7 @@ cp "$1" "$W/test.apk"
 # Android chỉ đọc classes.dex, classes2.dex... liền nhau: lấy đúng số kế tiếp để ghép được cả vào APK gốc.
 dex=classes$(($(unzip -Z1 "$1" | grep -c '^classes[0-9]*\.dex$') + 1)).dex
 mv "$W/classes.dex" "$W/$dex"
-# Đổi tên icon để khỏi nhầm với bản cài lên xe, và cho tự chạy lúc máy lên như trên xe. APK gốc thì để nguyên.
+# Đổi tên icon để khỏi nhầm với bản cài lên xe. APK gốc thì để nguyên.
 unzip -q "$1" AndroidManifest.xml -d "$W"
 PYTHONPATH="$F/../.." python3 - "$W/AndroidManifest.xml" <<'EOF'
 import pathlib
@@ -25,7 +25,6 @@ path = pathlib.Path(sys.argv[1])
 manifest = axml.Manifest(path.read_bytes())
 if "AutoKey" in manifest.strings:
     manifest.strings[manifest.strings.index("AutoKey")] = "AutoKey giả lập"
-    manifest.add_receiver("vn.cockpit.keyhook.MayLen", "android.intent.action.BOOT_COMPLETED", ":autokey")
 path.write_bytes(manifest.build())
 EOF
 (cd "$W" && zip -q test.apk "$dex" AndroidManifest.xml)

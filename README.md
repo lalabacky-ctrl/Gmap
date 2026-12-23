@@ -16,7 +16,7 @@ Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳn
 - Nút nhạc gửi lệnh thẳng tới app cài thêm đang phát (thay vì chỉ gửi tới trung tâm nhạc của xe).
 - Thêm icon **AutoKey** để gán nút. Màn hình này chạy tiến trình riêng, có lỗi cũng không kéo theo
   phần xử lý phím.
-- Cài đè xong thì tự gọi phần xử lý phím chạy lại, thay vì chờ xe khởi động.
+- Tự chạy ngầm lúc máy vừa lên và lúc vừa cài đè xong, không phải mở app.
 
 Nút chưa gán gì thì xe xử lý y như cũ. Các nút khác (âm lượng, nghe gọi, giọng nói) không bị đụng tới,
 code giống hệt AutoKeyServer theo xe `26020313`.
@@ -37,14 +37,18 @@ hoặc `Nút bài kế → để xe xử lý (lý do)`.
 
 ## Cài
 
-1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2026122301`), chép vào USB.
+1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2026122302`), chép vào USB.
 2. Cài `AutoKey.apk` đè lên AutoKeyServer (trình quản lý file, hoặc `adb install -r AutoKey.apk`).
    Đừng gỡ bản cũ trước. Phần xử lý phím tự chạy lại, không cần khởi động lại đầu máy.
-3. Bấm **Mở** ngay trên màn hình cài xong, hoặc mở icon **AutoKey**. Góc trên bên trái phải là **● Đang chạy**.
+3. Bấm **Mở** ngay trên màn hình cài xong, hoặc mở icon **AutoKey**. Góc trên bên trái phải là **● Đang chạy từ …**.
 4. Bấm nút MODE trên vô lăng, nút đó phải nháy sáng trên hình.
 5. Chạm một ô, ví dụ **MODE · Bấm 2 lần** → **Mở ứng dụng…** → chọn app.
 
 Vẫn báo **Chưa chạy** thì khởi động lại đầu máy một lần.
+
+Từ đó nó tự chạy ngầm mỗi lần máy lên, không hiện gì trên màn hình. Muốn kiểm tra: khởi động lại đầu máy, bấm nút
+trên vô lăng trước, rồi mở AutoKey xem giờ ở **● Đang chạy từ …** có đúng lúc máy lên không. **Nhật ký** cũng có dòng
+`Bắt đầu chạy, … giây sau khi bật máy`.
 
 File trong thư mục `apk/` là bản GitHub dựng và đã chạy thử trên máy ảo. Bản dựng của từng lần sửa code nằm ở
 tab **Actions** → lần chạy "Build APK" → mục **AutoKey** cuối trang.
@@ -80,12 +84,15 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
 
 ## Chạy thử trên máy ảo, phần mềm giả lập
 
-Cài `AutoKey.apk` lên giả lập thì mở được màn hình gán nút, nhưng phần nhận nút báo **AutoKeyServer keeps stopping**:
-giả lập thiếu thư viện `android.car` và `com.ecarx.xui` của xe. AutoKeyServer gốc của xe cũng vậy.
+Cài `AutoKey.apk` lên giả lập thì mở được màn hình gán nút, nhưng báo **Máy này không phải xe, nút không chạy**:
+giả lập thiếu thư viện `android.car` và `com.ecarx.xui` của xe. AutoKeyServer gốc của xe thì sập luôn.
 
 `test/may-ao/build.sh` ghép thêm một "xe giả" thành bản giả lập, icon tên **AutoKey giả lập**. Bản này có bảng nút
 nổi trên mọi app: bấm GELLY, MODE, nút nhạc bằng chuột như bấm nút thật. Kéo bảng để dời chỗ, bấm dấu trừ để thu gọn.
 Camera 360 thì hiện một hình giả. **Chỉ dùng cho giả lập, đừng cài lên ô tô.**
+
+Cài mới thì **mở AutoKey một lần**, từ đó bảng nút tự hiện mỗi lần giả lập khởi động. Android không cho app vừa cài,
+chưa mở lần nào, tự chạy. Trên xe AutoKey là app hệ thống nên không bị luật này.
 
 ```
 sdkmanager "emulator" "platform-tools" "system-images;android-28;default;x86_64"

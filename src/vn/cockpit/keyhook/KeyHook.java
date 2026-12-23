@@ -11,6 +11,7 @@ import android.content.pm.ActivityInfo;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.os.SystemClock;
 import android.os.UserHandle;
 import android.util.Log;
 
@@ -43,6 +44,8 @@ public final class KeyHook {
 
     /** App đang chạy phần phím, null ở tiến trình của màn hình cài đặt. */
     static volatile Context keyApp;
+    /** Phần phím bắt đầu chạy khi máy đã mở được bao lâu (ms). Không ghi giờ: lúc mới nổ máy giờ có thể còn sai. */
+    private static long startedAt;
 
     private static final Map<String, ClickCounter> COUNTERS = new HashMap<>();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -62,11 +65,22 @@ public final class KeyHook {
     private KeyHook() {
     }
 
+    /** Có thư viện của xe không. Máy tính giả lập thì không có, phần xử lý phím chạy lên là sập. */
+    static boolean onCar() {
+        try {
+            Class.forName("android.car.Car", false, KeyHook.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
     /**
      * Gọi phần xử lý phím dậy, giống lúc xe khởi động. Đang chạy rồi thì gọi thêm cũng không sao.
      * Phải là người dùng 0 như xe, kẻo thành hai bản cùng xử lý phím.
      */
     static void wake(Context c) {
+        if (!onCar()) return;
         Intent service = new Intent("com.geely.action.BOOT_KET_SERVICE_APP")
                 .setClassName(c, "com.flyme.auto.keyserver.service.AutoKeyService");
         try {
@@ -86,6 +100,8 @@ public final class KeyHook {
     public static boolean init(Context context) {
         if (isSettingsProcess()) return true;
         keyApp = context;
+        startedAt = SystemClock.elapsedRealtime();
+        note(context, Config.started(startedAt), null);
         try {
             register(context);
         } catch (Throwable t) {
@@ -262,7 +278,7 @@ public final class KeyHook {
                 try {
                     String cmd = intent.getStringExtra("cmd");
                     if ("ping".equals(cmd)) {
-                        if (isOrderedBroadcast()) setResultCode(1);
+                        if (isOrderedBroadcast()) setResult(1, Long.toString(startedAt), null);
                     } else if ("avm".equals(cmd)) {
                         AVMManager.INSTANCE.controlAVM();
                     }

@@ -29,6 +29,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
@@ -48,9 +49,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.text.Collator;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -129,7 +132,7 @@ public class SettingsActivity extends Activity {
     private void ping() {
         sendOrderedBroadcast(command("ping"), null, new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
-                setConnected(getResultCode() == 1);
+                setConnected(getResultCode() == 1, getResultData());
             }
         }, null, Activity.RESULT_CANCELED, null, null);
     }
@@ -290,16 +293,28 @@ public class SettingsActivity extends Activity {
         getContentResolver().unregisterContentObserver(logWatch);
     }
 
-    private void setConnected(boolean now) {
+    /** @param startedAt phần xử lý phím bắt đầu chạy khi máy đã mở được bao lâu (ms) */
+    private void setConnected(boolean now, String startedAt) {
         connected = now;
         if (now) {
             silentPings = 0;
-            showStatus("Đang chạy", OK);
+            showStatus("Đang chạy từ " + clock(Long.parseLong(startedAt)), OK);
+            return;
+        }
+        if (!KeyHook.onCar()) {
+            showStatus("Máy này không phải xe, nút không chạy", BAD);
             return;
         }
         if (silentPings == 0) KeyHook.wake(this);
         boolean starting = silentPings++ < START_SECONDS;
         showStatus(starting ? "Đang khởi động…" : "Chưa chạy — khởi động lại đầu máy", starting ? MUTED : BAD);
+    }
+
+    /** Đổi mốc "máy đã mở được bao lâu" sang giờ trên đồng hồ. Quá một ngày thì ghi ngày. */
+    private static String clock(long uptime) {
+        long ago = SystemClock.elapsedRealtime() - uptime;
+        return new SimpleDateFormat(ago < 24 * 3600_000L ? "HH:mm" : "dd/MM", Locale.ROOT)
+                .format(new Date(System.currentTimeMillis() - ago));
     }
 
     private void showStatus(String s, int color) {

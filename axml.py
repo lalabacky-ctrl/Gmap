@@ -1,4 +1,4 @@
-"""Sửa AndroidManifest.xml dạng nhị phân: thêm màn hình "AutoKey", chỗ nhận tin vừa cài đè, và tăng versionCode.
+"""Sửa AndroidManifest.xml dạng nhị phân: thêm màn hình "AutoKey", chỗ nhận tin máy vừa lên, và tăng versionCode.
 
 Chỉ sửa đúng ba chỗ này, phần còn lại của manifest giữ nguyên từng byte (trừ số thứ tự chuỗi).
 """
@@ -7,11 +7,11 @@ import struct
 XML, STRING_POOL, RESOURCE_MAP = 0x0003, 0x0001, 0x0180
 NS_START, NS_END, START, END, CDATA = 0x0100, 0x0101, 0x0102, 0x0103, 0x0104
 NONE = 0xFFFFFFFF
-TYPE_REFERENCE, TYPE_STRING, TYPE_FLAGS, TYPE_BOOLEAN = 0x01, 0x03, 0x11, 0x12
+TYPE_REFERENCE, TYPE_STRING, TYPE_NUMBER, TYPE_FLAGS, TYPE_BOOLEAN = 0x01, 0x03, 0x10, 0x11, 0x12
 
 # Mã tài nguyên của các thuộc tính android:...
 ATTR_THEME, ATTR_LABEL, ATTR_NAME = 0x01010000, 0x01010001, 0x01010003
-ATTR_EXPORTED, ATTR_PROCESS, ATTR_CONFIG_CHANGES = 0x01010010, 0x01010011, 0x0101001F
+ATTR_EXPORTED, ATTR_PROCESS, ATTR_PRIORITY, ATTR_CONFIG_CHANGES = 0x01010010, 0x01010011, 0x0101001C, 0x0101001F
 # Nền đen cho khoảnh khắc trước khi màn hình vẽ xong (theme của app gốc là nền trắng).
 THEME_BLACK_NO_TITLE_BAR = 0x01030009
 # keyboard|keyboardHidden|navigation|uiMode: xe đổi ngày/đêm hay cắm thiết bị thì màn hình giữ nguyên,
@@ -153,16 +153,17 @@ class Manifest:
             ("exported", ATTR_EXPORTED, TYPE_BOOLEAN, True),
             ("process", ATTR_PROCESS, TYPE_STRING, process),
             ("configChanges", ATTR_CONFIG_CHANGES, TYPE_FLAGS, CONFIG_CHANGES),
-        ], "android.intent.action.MAIN", "android.intent.category.LAUNCHER")
+        ], [("action", "android.intent.action.MAIN"), ("category", "android.intent.category.LAUNCHER")])
 
-    def add_receiver(self, name, action, process):
+    def add_receiver(self, name, actions, process):
+        """Chỗ nhận tin của hệ thống. Lúc máy lên cả trăm app xếp hàng chờ tin, xin đứng đầu hàng."""
         self._add("receiver", [
             ("name", ATTR_NAME, TYPE_STRING, name),
             ("exported", ATTR_EXPORTED, TYPE_BOOLEAN, False),
             ("process", ATTR_PROCESS, TYPE_STRING, process),
-        ], action)
+        ], [("action", action) for action in actions], [("priority", ATTR_PRIORITY, TYPE_NUMBER, 999)])
 
-    def _add(self, tag, attrs, action, category=None):
+    def _add(self, tag, attrs, filters, filter_attrs=()):
         """Thêm một thành phần có đúng một intent-filter vào cuối <application>."""
         ends = [i for i, c in enumerate(self.chunks) if self._tag(c) == (END, "application")]
         if len(ends) != 1:
@@ -172,12 +173,12 @@ class Manifest:
 
         # Đăng ký trước tên thuộc tính chưa có, để số thứ tự không đổi giữa chừng.
         self.attribute("process", ATTR_PROCESS)
+        self.attribute("priority", ATTR_PRIORITY)
         self.attribute("configChanges", ATTR_CONFIG_CHANGES)
 
-        new = [self._start(tag, attrs, line), self._start("intent-filter", [], line)]
-        for inner, value in (("action", action), ("category", category)):
-            if value:
-                new += [self._start(inner, [("name", ATTR_NAME, TYPE_STRING, value)], line), self._end(inner, line)]
+        new = [self._start(tag, attrs, line), self._start("intent-filter", filter_attrs, line)]
+        for inner, value in filters:
+            new += [self._start(inner, [("name", ATTR_NAME, TYPE_STRING, value)], line), self._end(inner, line)]
         new += [self._end("intent-filter", line), self._end(tag, line)]
         self.chunks[at:at] = new
 

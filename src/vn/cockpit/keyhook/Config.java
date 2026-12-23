@@ -45,8 +45,10 @@ final class Config {
     private static final String WINDOW = "autokey_thoi_gian_cho";
     private static final String LOG = "autokey_nhat_ky";
     private static final int LOG_LINES = 40;
-    /** Dòng thô: nút nhấn xuống, nhả ra, đang giữ. Kết quả của lần bấm nằm ở dòng khác. */
-    private static final Pattern RAW = Pattern.compile("[^→]*( nhấn| nhả( — .*)?| \\(\\d+\\)( — .*)?)");
+    private static final String STARTED = "Bắt đầu chạy";
+    /** Dòng thô: nút nhấn xuống, nhả ra, đang giữ, hay lúc bắt đầu chạy. Kết quả của lần bấm nằm ở dòng khác. */
+    private static final Pattern RAW = Pattern.compile(
+            "[^→]*( nhấn| nhả( — .*)?| \\(\\d+\\)( — .*)?| " + STARTED + ".*)");
     /** Lúc máy vừa lên, app chưa mở được cũng phải tìm ra, kẻo hiện tên gói thay cho tên app. */
     static final int ANY_APP = PackageManager.MATCH_DIRECT_BOOT_AWARE | PackageManager.MATCH_DIRECT_BOOT_UNAWARE;
 
@@ -126,6 +128,16 @@ final class Config {
     static String readLog(Context c) {
         String v = Settings.Global.getString(c.getContentResolver(), LOG);
         return v == null ? "" : v;
+    }
+
+    /**
+     * Dòng nhật ký lúc phần xử lý phím bắt đầu chạy: nhìn là biết nó tự chạy lúc máy lên hay chờ mở app mới chạy.
+     *
+     * @param uptime máy đã mở được bao lâu (ms)
+     */
+    static String started(long uptime) {
+        long seconds = uptime / 1000;
+        return STARTED + ", " + (seconds < 120 ? seconds + " giây" : seconds / 60 + " phút") + " sau khi bật máy";
     }
 
     static boolean isRaw(String line) {
