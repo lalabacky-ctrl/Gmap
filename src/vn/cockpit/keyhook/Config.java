@@ -3,12 +3,16 @@ package vn.cockpit.keyhook;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.provider.Settings;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -146,6 +150,29 @@ final class Config {
         return Settings.Global.getUriFor(LOG);
     }
 
+    /** Hỏi tìm các app có icon ngoài màn hình chính. */
+    static Intent launcher() {
+        return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+    }
+
+    /**
+     * Cửa vào của app đã gán. Đổi icon (YouTube ReVanced có mục này) hay cập nhật thì app có thể tắt cửa cũ,
+     * mở cửa khác. Khi đó lấy cửa đang có icon ngoài màn hình chính, khỏi phải gán lại.
+     *
+     * @param action việc đã gán, bắt đầu bằng APP_PREFIX
+     * @return null nếu app đã gỡ
+     */
+    static ActivityInfo entry(PackageManager pm, String action) {
+        ComponentName saved = ComponentName.unflattenFromString(action.substring(APP_PREFIX.length()));
+        if (saved == null) return null;
+        try {
+            return pm.getActivityInfo(saved, ANY_APP);
+        } catch (PackageManager.NameNotFoundException e) {
+            List<ResolveInfo> icons = pm.queryIntentActivities(launcher().setPackage(saved.getPackageName()), ANY_APP);
+            return icons.isEmpty() ? null : icons.get(0).activityInfo;
+        }
+    }
+
     /** Tên hiển thị của một việc đã gán. */
     static String label(Context c, String action) {
         if (DEFAULT.equals(action)) return "Như xe";
@@ -153,15 +180,11 @@ final class Config {
         if (CAMERA_360.equals(action)) return "Mở / tắt camera 360";
         if (GO_HOME.equals(action)) return "Về màn hình chính";
         if (action.startsWith(APP_PREFIX)) {
-            ComponentName cn = ComponentName.unflattenFromString(action.substring(APP_PREFIX.length()));
-            if (cn != null) {
-                PackageManager pm = c.getPackageManager();
-                try {
-                    return "Mở " + pm.getActivityInfo(cn, ANY_APP).loadLabel(pm);
-                } catch (PackageManager.NameNotFoundException e) {
-                    return "App đã gỡ (" + cn.getPackageName() + ")";
-                }
-            }
+            PackageManager pm = c.getPackageManager();
+            ActivityInfo entry = entry(pm, action);
+            if (entry != null) return "Mở " + entry.loadLabel(pm);
+            ComponentName saved = ComponentName.unflattenFromString(action.substring(APP_PREFIX.length()));
+            if (saved != null) return "App đã gỡ (" + saved.getPackageName() + ")";
         }
         if (action.startsWith(PLAYER_PREFIX)) {
             String name = action.substring(PLAYER_PREFIX.length());

@@ -4,5 +4,21 @@
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="25"/>
     <application android:label="App nhạc giả">
         <service android:name="test.nhac.Player" android:exported="true"/>
+        <!-- Hai cửa vào, mỗi lúc bật một cái: để thử app đổi icon như YouTube ReVanced. -->
+        <activity android:name="android.app.Activity"/>
+        <activity-alias android:name="test.nhac.Icon1" android:targetActivity="android.app.Activity"
+            android:label="Icon một" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name="test.nhac.Icon2" android:targetActivity="android.app.Activity"
+            android:label="Icon hai" android:exported="true" android:enabled="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

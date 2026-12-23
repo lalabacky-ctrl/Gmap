@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
@@ -134,7 +135,8 @@ public final class KeyHook {
             LOG_WRITER.execute(new Runnable() {
                 @Override public void run() {
                     try {
-                        Config.log(app, at, action == null ? line : line + " → " + Config.label(app, action));
+                        Config.log(app, at, action == null ? line
+                                : line + " → " + Config.label(asCurrentUser(app), action));
                     } catch (Throwable t) {
                         Log.w(TAG, "không ghi được nhật ký", t);
                     }
@@ -183,7 +185,7 @@ public final class KeyHook {
         } else if (Config.CAMERA_360.equals(action)) {
             AVMManager.INSTANCE.controlAVM();
         } else if (action.startsWith(Config.APP_PREFIX)) {
-            launch(app, action.substring(Config.APP_PREFIX.length()));
+            launch(app, action);
         }
     }
 
@@ -198,20 +200,39 @@ public final class KeyHook {
         }
     }
 
-    private static void launch(Context context, String component) throws Exception {
-        ComponentName name = ComponentName.unflattenFromString(component);
-        if (name == null || !canStartApp()) return;
-        Intent i = new Intent(Intent.ACTION_MAIN);
-        i.addCategory(Intent.CATEGORY_LAUNCHER);
+    private static void launch(Context context, String action) throws Exception {
+        if (!canStartApp()) return;
+        ActivityInfo entry = Config.entry(asCurrentUser(context).getPackageManager(), action);
+        ComponentName name = entry != null ? new ComponentName(entry.packageName, entry.name)
+                : ComponentName.unflattenFromString(action.substring(Config.APP_PREFIX.length()));
+        if (name == null) return;
+        Intent i = Config.launcher();
         i.setComponent(name);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try {
-            // Mở cho người dùng đang ngồi trước màn hình (đầu máy ô tô có thể khác người dùng 0).
-            int id = (Integer) ActivityManager.class.getMethod("getCurrentUser").invoke(null);
             Context.class.getMethod("startActivityAsUser", Intent.class, UserHandle.class)
-                    .invoke(context, i, UserHandle.getUserHandleForUid(id * 100000));
+                    .invoke(context, i, currentUser());
         } catch (NoSuchMethodException e) {
             context.startActivity(i);
+        }
+    }
+
+    /** Người dùng đang ngồi trước màn hình: đầu máy ô tô có thể khác người dùng 0. */
+    private static UserHandle currentUser() throws ReflectiveOperationException {
+        int id = (Integer) ActivityManager.class.getMethod("getCurrentUser").invoke(null);
+        return UserHandle.getUserHandleForUid(id * 100000);
+    }
+
+    /** Để hỏi về app theo người dùng đang ngồi trước màn hình: mỗi người cài app và đổi icon riêng. */
+    private static Context asCurrentUser(Context app) {
+        try {
+            UserHandle user = currentUser();
+            if (user.equals(Process.myUserHandle())) return app;
+            return (Context) Context.class.getMethod("createPackageContextAsUser", String.class, int.class, UserHandle.class)
+                    .invoke(app, app.getPackageName(), 0, user);
+        } catch (Exception e) {
+            Log.w(TAG, "không hỏi được theo người dùng đang ngồi trước màn hình", e);
+            return app;
         }
     }
 

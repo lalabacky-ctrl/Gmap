@@ -74,6 +74,7 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
 - Đã gán bấm 2 hoặc 3 lần thì bấm 1 lần chậm hơn khoảng nửa giây, vì phải chờ lần bấm kế tiếp.
   Chỉnh ở **Nhịp bấm**: hay bị tính thiếu lần thì chọn chậm hơn, muốn bấm 1 lần ăn nhanh thì chọn nhanh hơn.
 - Giữ lâu (từ 1,2 giây) tính như bấm 1 lần. Riêng khi 1 lần đang để "Như xe": giữ lâu MODE không làm gì, giống xe.
+- App đã gán mà đổi icon (YouTube ReVanced có mục này) hay cập nhật bản mới thì nút vẫn mở được, không phải gán lại.
 - Đang số lùi và camera 360 đang toàn màn hình thì không mở app khác.
 - Phím không ăn: mở **Nhật ký** trong AutoKey, bấm thử vài lần, rồi **Sao chép** gửi để sửa.
 
@@ -91,15 +92,16 @@ python3 patch.py
 bash test/may-ao/build.sh AutoKey.apk AutoKey-xe-gia.apk keys/platform.p12
 adb root && adb install -r AutoKey-xe-gia.apk
 adb shell am startservice -n com.flyme.auto.keyserver/.service.AutoKeyService
-bash test/may-ao/kich-ban.sh
 ```
 
-Thử nút nhạc thì cài thêm hai app nhạc giả, một cái đóng vai YouTube, một cái đóng vai app theo xe:
+Cài thêm hai app nhạc giả, một cái đóng vai YouTube (có hai icon để thử đổi icon), một cái đóng vai app theo xe,
+rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY, `kich-ban-nhac.sh` thử nút nhạc:
 
 ```
 bash test/may-ao/app-nhac/build.sh app-nhac-gia keys/platform.p12
 adb install -r app-nhac-gia/test.youtube.apk
 adb install -r app-nhac-gia/com.flyme.auto.testmusic.apk
+bash test/may-ao/kich-ban.sh
 bash test/may-ao/kich-ban-nhac.sh
 ```
 

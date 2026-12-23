@@ -1,5 +1,5 @@
 #!/bin/bash
-# Chạy các tình huống bấm nút trên máy ảo đã cài bản xe giả, tự chấm ĐẠT / HỎNG.
+# Chạy các tình huống bấm nút trên máy ảo đã cài bản xe giả và app giả của app-nhac/build.sh, tự chấm ĐẠT / HỎNG.
 # Máy ảo chậm thì tăng thời gian chờ: CHO=12 bash test/may-ao/kich-ban.sh
 CHO=${CHO:-5}
 ADB=$ANDROID_HOME/platform-tools/adb
@@ -8,7 +8,9 @@ $ADB shell "setprop ctl.stop goldfish-logcat" || echo "Chưa có quyền root: c
 MODE=1090719744; GELLY=1090719232
 APP_CALC="app:com.android.calculator2/com.android.calculator2.Calculator"
 APP_CLOCK="app:com.android.deskclock/com.android.deskclock.DeskClock"
+ICON=test.youtube/test.nhac.Icon # app giả có hai icon: Icon1 đang bật, Icon2 đang tắt
 hong=0
+$ADB shell pm path test.youtube | grep -q package: || { echo "Chưa cài app giả: chạy app-nhac/build.sh rồi cài test.youtube.apk"; exit 1; }
 
 gan() { # nút, số lần, việc (- là bỏ gán)
   if [ "$3" = - ]; then $ADB shell settings delete global "autokey_$1_$2" >/dev/null
@@ -26,6 +28,16 @@ thu() { # tên, nút, số lần bấm, giữ (ms), nghỉ giữa hai lần (ms)
   [ -n "$8" ] && grep -qE "$8" <<<"$log" && loi+=" | không được có: $8"
   grep -qE "FATAL EXCEPTION|ANR in com.flyme" <<<"$log" && loi+=" | app sập hoặc treo"
   if [ -z "$loi" ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1$loi"; hong=$((hong + 1)); fi
+}
+
+nhat_ky() { # tên, kết quả gần nhất trong nhật ký phải có chữ này
+  local dong
+  dong=$($ADB shell settings get global autokey_nhat_ky | grep "→" | tail -1)
+  if [[ $dong == *"$2"* ]]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | nhật ký: $dong"; hong=$((hong + 1)); fi
+}
+
+doi_icon() { # bật icon này, tắt icon kia
+  $ADB shell "pm enable $ICON$1; pm disable $ICON$2" >/dev/null
 }
 
 DOI_NGUON="onRelease短按逻辑"    # việc gốc của MODE: đổi nguồn âm
@@ -48,6 +60,11 @@ gan mode 1 $APP_CALC; gan mode 2 -
 thu "MODE chỉ gán 1 lần = Máy tính: mở ngay" $MODE 1 80 120 com.android.calculator2 "MODE bấm 1 lần"
 gan mode 1 app:khong.co/khong.co.App
 thu "MODE gán app đã gỡ: không mở gì, không sập" $MODE 1 80 120 $SET "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
+gan mode 1 app:${ICON}1; doi_icon 2 1
+thu "App đã gán vừa đổi icon: vẫn mở app đó" $MODE 1 80 120 test.youtube "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
+nhat_ky "App đã gán vừa đổi icon: nhật ký ghi tên đang dùng" "Mở Icon hai"
+doi_icon 1 2
+thu "App đã gán đổi lại icon cũ: vẫn mở app đó" $MODE 1 80 120 test.youtube "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
 gan mode 1 khong
 thu "MODE gán không làm gì: đứng yên" $MODE 1 80 120 $SET "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
 gan mode 1 -

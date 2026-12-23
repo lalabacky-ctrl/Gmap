@@ -9,6 +9,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
@@ -353,14 +354,9 @@ public class SettingsActivity extends Activity {
     /** Icon của app được gán, hoặc null. */
     private Drawable appIcon(String action) {
         if (!action.startsWith(Config.APP_PREFIX)) return null;
-        ComponentName cn = ComponentName.unflattenFromString(action.substring(Config.APP_PREFIX.length()));
-        if (cn == null) return null;
         PackageManager pm = getPackageManager();
-        try {
-            return pm.getActivityInfo(cn, Config.ANY_APP).loadIcon(pm);
-        } catch (PackageManager.NameNotFoundException e) {
-            return null;
-        }
+        ActivityInfo entry = Config.entry(pm, action);
+        return entry == null ? null : entry.loadIcon(pm);
     }
 
     private void updateWindow() {
@@ -532,9 +528,8 @@ public class SettingsActivity extends Activity {
         Map<String, App> old = new HashMap<>();
         for (App app : known) old.put(app.id, app);
         PackageManager pm = getPackageManager();
-        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         List<App> found = new ArrayList<>();
-        for (ResolveInfo r : pm.queryIntentActivities(launcher, Config.ANY_APP)) {
+        for (ResolveInfo r : pm.queryIntentActivities(Config.launcher(), Config.ANY_APP)) {
             ComponentName name = new ComponentName(r.activityInfo.packageName, r.activityInfo.name);
             String id = name.flattenToString() + " " + r.activityInfo.applicationInfo.sourceDir;
             App app = old.get(id);
