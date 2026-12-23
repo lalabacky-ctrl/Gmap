@@ -12,7 +12,7 @@ Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳn
 `AutoKey.apk` là AutoKeyServer (app hệ thống nhận phím vô lăng của xe) đã vá trong
 [coon-hub](https://github.com/g-e-n-v/coon-hub) (bản `2026111301`), sửa thêm:
 
-- Phím MODE / GELLY được đếm số lần bấm rồi làm việc đã gán (thay vì gửi sang Coon).
+- Phím MODE / GELLY được đếm số lần bấm rồi làm việc đã gán (thay vì gửi sang Coon), nên không cần cài Coon.
 - Nút nhạc gửi lệnh thẳng tới app cài thêm đang phát (thay vì chỉ gửi tới trung tâm nhạc của xe).
 - Thêm icon **AutoKey** để gán nút. Màn hình này chạy tiến trình riêng, có lỗi cũng không kéo theo
   phần xử lý phím.
@@ -37,7 +37,7 @@ hoặc `Nút bài kế → để xe xử lý (lý do)`.
 
 ## Cài
 
-1. Tab **Actions** → lần chạy "Build APK" mới nhất → tải mục **AutoKey** (cuối trang), rồi giải nén.
+1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2026122209`), chép vào USB.
 2. Cài `AutoKey.apk` đè lên AutoKeyServer (trình quản lý file, hoặc `adb install -r AutoKey.apk`).
    Đừng gỡ bản cũ trước. Phần xử lý phím tự chạy lại, không cần khởi động lại đầu máy.
 3. Bấm **Mở** ngay trên màn hình cài xong, hoặc mở icon **AutoKey**. Góc trên bên trái phải là **● Đang chạy**.
@@ -45,6 +45,9 @@ hoặc `Nút bài kế → để xe xử lý (lý do)`.
 5. Chạm một ô, ví dụ **MODE · Bấm 2 lần** → **Mở ứng dụng…** → chọn app.
 
 Vẫn báo **Chưa chạy** thì khởi động lại đầu máy một lần.
+
+File trong thư mục `apk/` là bản GitHub dựng và đã chạy thử trên máy ảo. Bản dựng của từng lần sửa code nằm ở
+tab **Actions** → lần chạy "Build APK" → mục **AutoKey** cuối trang.
 
 Không thấy icon trên màn hình thì mở bằng máy tính:
 
@@ -107,6 +110,7 @@ Máy không có KVM vẫn chạy được (chậm):
 
 | Chỗ | Là gì |
 | --- | --- |
+| `apk/` | File APK để tải về cài |
 | `patch.py` | Tải APK gốc, sửa chỗ nhận nút và chỗ gửi lệnh nhạc, thêm mã và màn hình, ký lại |
 | `axml.py` | Thêm vào manifest màn hình AutoKey và chỗ nhận tin vừa cài đè |
 | `arsc.py`, `icon/` | Đổi icon app sang icon AutoKey |
