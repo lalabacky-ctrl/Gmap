@@ -14,7 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-/** XE GIẢ, chỉ để thử trên máy ảo: phát tín hiệu nút vô lăng khi nhận lệnh từ adb. */
+/** XE GIẢ, chỉ để thử trên máy ảo: phát tín hiệu nút vô lăng khi bấm bảng nút giả hoặc nhận lệnh từ adb. */
 public class Car {
     public interface CarServiceLifecycleListener {
         void onLifecycleChanged(Car car, boolean ready);
@@ -43,7 +43,9 @@ public class Car {
         synchronized (Car.class) {
             if (!injector) {
                 injector = true;
-                context.getApplicationContext().registerReceiver(new BroadcastReceiver() {
+                final Context app = context.getApplicationContext();
+                logCrashes(app);
+                app.registerReceiver(new BroadcastReceiver() {
                     @Override public void onReceive(Context c, Intent i) {
                         // Bấm "clicks" lần: giữ "hold" ms, nghỉ "gap" ms. 1 = nhấn, 4 = giữ lâu, 2 = nhả.
                         final int prop = i.getIntExtra("prop", 0);
@@ -66,13 +68,44 @@ public class Car {
                         }, at);
                     }
                 }, new IntentFilter("test.fakecar.KEY"));
-                context.getApplicationContext().registerReceiver(new BroadcastReceiver() {
+                app.registerReceiver(new BroadcastReceiver() {
                     @Override public void onReceive(Context c, Intent i) {
                         xegia.NhacXe.dat(i.getIntExtra("state", 0));
                     }
                 }, new IntentFilter("test.fakecar.NHAC"));
+                // Chờ app khởi động xong mới hiện, kẻo phần khởi động gắn đè camera thật lên.
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            xegia.Camera360.install(app);
+                            vn.cockpit.keyhook.NutGia.show(app, PROPERTY);
+                        } catch (Throwable t) { // AutoKeyServer gốc không có phần của AutoKey: vẫn thử được bằng adb
+                            log(app, t);
+                        }
+                    }
+                });
                 Log.i("FakeCar", "san sang nhan tin hieu nut");
             }
+        }
+    }
+
+    /** Giả lập mỗi loại một kiểu: lỡ sập thì ghi lý do vào nhật ký, sao chép gửi đi là sửa được. */
+    private static void logCrashes(final Context app) {
+        final Thread.UncaughtExceptionHandler next = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override public void uncaughtException(Thread t, Throwable e) {
+                log(app, e);
+                if (next != null) next.uncaughtException(t, e);
+            }
+        });
+    }
+
+    private static void log(Context app, Throwable e) {
+        Log.e("FakeCar", "loi", e);
+        try {
+            vn.cockpit.keyhook.NutGia.logError(app, e);
+        } catch (Throwable ignored) {
+            // AutoKeyServer gốc không có nhật ký này.
         }
     }
 

@@ -78,26 +78,32 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
 - Đang số lùi và camera 360 đang toàn màn hình thì không mở app khác.
 - Phím không ăn: mở **Nhật ký** trong AutoKey, bấm thử vài lần, rồi **Sao chép** gửi để sửa.
 
-## Chạy thử trên máy ảo
+## Chạy thử trên máy ảo, phần mềm giả lập
 
-Máy ảo Android 9 bản AOSP dùng cùng khóa platform nên cài được APK. Nó thiếu thư viện `android.car`
-và `com.ecarx.xui` của xe, nên `test/may-ao/` ghép thêm một "xe giả" để bắn tín hiệu nút.
-**Chỉ dùng cho máy ảo, đừng cài bản xe giả lên ô tô.**
+Cài `AutoKey.apk` lên giả lập thì mở được màn hình gán nút, nhưng phần nhận nút báo **AutoKeyServer keeps stopping**:
+giả lập thiếu thư viện `android.car` và `com.ecarx.xui` của xe. AutoKeyServer gốc của xe cũng vậy.
+
+`test/may-ao/build.sh` ghép thêm một "xe giả" thành bản giả lập, icon tên **AutoKey giả lập**. Bản này có bảng nút
+nổi trên mọi app: bấm GELLY, MODE, nút nhạc bằng chuột như bấm nút thật. Kéo bảng để dời chỗ, bấm dấu trừ để thu gọn.
+Camera 360 thì hiện một hình giả. **Chỉ dùng cho giả lập, đừng cài lên ô tô.**
 
 ```
 sdkmanager "emulator" "platform-tools" "system-images;android-28;default;x86_64"
 avdmanager create avd -n hu9 -k "system-images;android-28;default;x86_64"
 emulator -avd hu9 &
 python3 patch.py
-bash test/may-ao/build.sh AutoKey.apk AutoKey-xe-gia.apk keys/platform.p12
-adb root && adb install -r AutoKey-xe-gia.apk
+bash test/may-ao/build.sh AutoKey.apk AutoKey-gia-lap.apk keys/platform.p12
+adb install -r AutoKey-gia-lap.apk
+```
+
+Giả lập phải dùng khóa platform của AOSP thì mới cài được. Mới thử trên Android 9, giống xe.
+
+Chấm tự động: cài thêm hai app nhạc giả, một cái đóng vai YouTube (có hai icon để thử đổi icon), một cái đóng vai
+app theo xe, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY, `kich-ban-nhac.sh` thử nút nhạc:
+
+```
+adb root
 adb shell am startservice -n com.flyme.auto.keyserver/.service.AutoKeyService
-```
-
-Cài thêm hai app nhạc giả, một cái đóng vai YouTube (có hai icon để thử đổi icon), một cái đóng vai app theo xe,
-rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY, `kich-ban-nhac.sh` thử nút nhạc:
-
-```
 bash test/may-ao/app-nhac/build.sh app-nhac-gia keys/platform.p12
 adb install -r app-nhac-gia/test.youtube.apk
 adb install -r app-nhac-gia/com.flyme.auto.testmusic.apk
@@ -119,7 +125,7 @@ Máy không có KVM vẫn chạy được (chậm):
 | `src/` | Đếm số lần bấm, làm việc đã gán, chọn app cho nút nhạc, màn hình cài đặt |
 | `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon) |
 | `stubs/` | Khai báo giả các lớp có sẵn trong AutoKeyServer, chỉ để biên dịch |
-| `test/may-ao/` | "Xe giả", app nhạc giả và kịch bản chạy thử trên máy ảo |
+| `test/may-ao/` | "Xe giả" có bảng nút trên màn hình, app nhạc giả và kịch bản chạy thử trên máy ảo |
 
 Build trên máy tính: `bash tools/tao-khoa-platform.sh tai`, rồi `python3 patch.py`
 (cần JDK, Maven, Android SDK trong `ANDROID_HOME`).

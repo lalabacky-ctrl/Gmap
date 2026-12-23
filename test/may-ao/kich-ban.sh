@@ -49,7 +49,8 @@ thu "GELLY chưa gán, bấm 1 lần: về màn hình chính như xe" $GELLY 1 8
 thu "MODE chưa gán, bấm 1 lần: đổi nguồn âm như xe" $MODE 1 80 120 $SET "$DOI_NGUON"
 gan mode 2 cam360
 thu "MODE gán 2 lần = camera, bấm 1 lần: đổi nguồn âm như xe" $MODE 1 80 120 $SET "$DOI_NGUON" $CAMERA
-thu "MODE bấm 2 lần: camera 360, không đổi nguồn âm" $MODE 2 80 120 $SET $CAMERA "$DOI_NGUON"
+thu "MODE bấm 2 lần: mở camera 360, không đổi nguồn âm" $MODE 2 80 120 $SET "camera 360 mo" "$DOI_NGUON"
+thu "MODE bấm 2 lần nữa: tắt camera 360" $MODE 2 80 120 $SET "camera 360 tat" "$DOI_NGUON"
 thu "MODE bấm 2 lần cách nhau 1,2 giây: tính là hai lần bấm đơn" $MODE 2 80 1200 $SET "$DOI_NGUON" $CAMERA
 thu "MODE giữ 1,5 giây: không làm gì, như xe" $MODE 1 1500 120 $SET "giữ lâu → không làm gì" "$DOI_NGUON|$CAMERA"
 gan home 2 $APP_CLOCK; gan home 3 $APP_CALC
