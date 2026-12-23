@@ -5,6 +5,7 @@ CHO=${CHO:-5}
 ADB=$ANDROID_HOME/platform-tools/adb
 # Máy ảo có sẵn một tiến trình đọc nhật ký liên tục, nó làm "logcat -c" chừa lại 3 giây cuối nên chấm sai. Tắt nó đi.
 $ADB shell "setprop ctl.stop goldfish-logcat" || echo "Chưa có quyền root: chạy adb root trước, không thì chấm có thể sai"
+APP=com.flyme.auto.keyserver
 MODE=1090719744; GELLY=1090719232
 APP_CALC="app:com.android.calculator2/com.android.calculator2.Calculator"
 APP_CLOCK="app:com.android.deskclock/com.android.deskclock.DeskClock"
@@ -40,6 +41,12 @@ doi_icon() { # bật icon này, tắt icon kia
   $ADB shell "pm enable $ICON$1; pm disable $ICON$2" >/dev/null
 }
 
+may_len() { # tắt hẳn AutoKey rồi báo "máy vừa lên", không mở app, không gọi hộ như hệ thống xe
+  $ADB shell "am force-stop $APP; sleep 1; pidof $APP && echo 'HỎNG  Không tắt được AutoKey để thử'
+    cmd activity broadcast --include-stopped-packages -a android.intent.action.BOOT_COMPLETED \
+      -n $APP/vn.cockpit.keyhook.WakeReceiver >/dev/null; sleep $((CHO + 5))"
+}
+
 DOI_NGUON="onRelease短按逻辑"    # việc gốc của MODE: đổi nguồn âm
 CAMERA="controlAVM"
 SET=com.android.settings; NHA=com.android.launcher3
@@ -68,6 +75,8 @@ doi_icon 1 2
 thu "App đã gán đổi lại icon cũ: vẫn mở app đó" $MODE 1 80 120 test.youtube "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
 gan mode 1 khong
 thu "MODE gán không làm gì: đứng yên" $MODE 1 80 120 $SET "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
+gan mode 1 $APP_CALC; may_len
+thu "Máy vừa lên, chưa mở AutoKey: nút chạy ngay" $MODE 1 80 120 com.android.calculator2 "MODE bấm 1 lần"
 gan mode 1 -
 
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong tình huống hỏng."; exit 1; }
