@@ -26,7 +26,7 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122302
+NEW_VERSION = 2026122401
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -197,7 +197,8 @@ def main():
         run("java", "-cp", tools, "com.android.tools.smali.smali.Main", "a", "-a", "28",
             "-o", new_dex, smali)
 
-        # 3. Đóng gói lại: thay classes.dex, thêm classes3.dex, icon và ảnh vô lăng, sửa manifest, bỏ chữ ký cũ
+        # 3. Đóng gói lại: thay classes.dex, thêm classes3.dex, icon và ảnh vô lăng, sửa manifest, bỏ chữ ký cũ.
+        # Bản gốc để hai file mã .dex không nén (11,5 MB): nén lại thì file nhẹ hơn nửa, mã vẫn y nguyên.
         icon = compile_icon(build_tools, android_jar, tmp)
         unsigned = tmp / "unsigned.apk"
         with zipfile.ZipFile(base) as src, zipfile.ZipFile(unsigned, "w") as dst:
@@ -216,8 +217,9 @@ def main():
                     data = manifest.build()
                 elif info.filename == "resources.arsc":
                     data = arsc.repoint(data, ICON_IMAGES, ICON_FILE, ICON_TYPE, ICON_ENTRIES)
-                dst.writestr(info, data, compress_type=info.compress_type)
-            dst.write(dex / "classes.dex", "classes3.dex", compress_type=zipfile.ZIP_DEFLATED)
+                kind = zipfile.ZIP_DEFLATED if info.filename.endswith(".dex") else info.compress_type
+                dst.writestr(info, data, compress_type=kind, compresslevel=9)
+            dst.write(dex / "classes.dex", "classes3.dex", compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
             dst.writestr(ICON_FILE, icon, compress_type=zipfile.ZIP_DEFLATED)
             dst.write(HERE / "assets" / "wheel.webp", "assets/autokey/wheel.webp", compress_type=zipfile.ZIP_STORED)
 
