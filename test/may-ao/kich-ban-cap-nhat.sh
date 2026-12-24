@@ -30,8 +30,8 @@ may_len() { $ADB shell "cmd activity broadcast -a android.intent.action.BOOT_COM
 cho() { $ADB shell "for i in \$(seq 1 $1); do $2 && exit 0; sleep 0.5; done; exit 1"; } # số lần xem, lệnh phải đúng
 ban() { $ADB shell dumpsys package $APP | grep -m1 -oP 'versionCode=\K[0-9]+'; }
 cham_chu() { # chờ trên màn hình có đúng chữ này rồi chạm vào
-  $ADB shell "for i in \$(seq 1 10); do uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-      set -- \$(grep -o 'text=\"$1\"[^>]*' /data/local/tmp/ui.xml | head -1 | grep -o 'bounds=.*' | tr -c '0-9\n' ' ')
+  $ADB shell "for i in \$(seq 1 10); do rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+      set -- \$(grep -s -o 'text=\"$1\"[^>]*' /data/local/tmp/ui.xml | head -1 | grep -o 'bounds=.*' | tr -c '0-9\n' ' ')
       [ -n \"\$4\" ] && input tap \$(((\$1 + \$3) / 2)) \$(((\$2 + \$4) / 2)) && exit 0
     done; exit 1"
 }
