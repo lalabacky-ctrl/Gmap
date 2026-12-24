@@ -12,8 +12,10 @@ import android.provider.Settings;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -40,8 +42,10 @@ final class Config {
     static final String PLAYER_PREFIX = "phat:";
 
     /** Nhịp bấm: chờ lần bấm kế tiếp bao lâu (ms) và tên gọi. */
-    static final int[] WINDOWS = {300, 400, 500, 700};
-    private static final String[] WINDOW_NAMES = {"Nhanh", "Vừa", "Chậm", "Rất chậm"};
+    static final int[] WINDOWS = {200, 300, 400, 500, 700};
+    private static final String[] WINDOW_NAMES = {"Rất nhanh", "Nhanh", "Vừa", "Chậm", "Rất chậm"};
+    /** Android cũng chờ chừng này khi đếm số lần bấm phím cứng. */
+    private static final int DEFAULT_WINDOW = 300;
     private static final String WINDOW = "autokey_thoi_gian_cho";
     private static final String LOG = "autokey_nhat_ky";
     private static final int LOG_LINES = 40;
@@ -99,7 +103,7 @@ final class Config {
     }
 
     static int window(Context c) {
-        return Settings.Global.getInt(c.getContentResolver(), WINDOW, 400);
+        return Settings.Global.getInt(c.getContentResolver(), WINDOW, DEFAULT_WINDOW);
     }
 
     static void setWindow(Context c, int ms) {
@@ -112,17 +116,30 @@ final class Config {
         return WINDOW_NAMES[i];
     }
 
-    /** Ghi một dòng nhật ký, giữ lại các dòng gần nhất. */
-    static synchronized void log(Context c, long at, String line) {
-        ContentResolver cr = c.getContentResolver();
-        String time = new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date(at));
-        String all = readLog(c) + time + " " + line + "\n";
-        String[] lines = all.split("\n");
+    /** Các app đã gán, mỗi app một lần. */
+    static Set<String> apps(Context c) {
+        Set<String> apps = new LinkedHashSet<>();
+        for (int n = 1; n <= MAX_CLICKS; n++) {
+            for (String key : new String[]{HOME, MODE}) {
+                String action = get(c, key, n);
+                if (action.startsWith(APP_PREFIX)) apps.add(action);
+            }
+        }
+        return apps;
+    }
+
+    static String logLine(long at, String line) {
+        return new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date(at)) + " " + line + "\n";
+    }
+
+    /** Ghi thêm các dòng vào nhật ký, giữ lại các dòng gần nhất. */
+    static synchronized void log(Context c, String newLines) {
+        String[] lines = (readLog(c) + newLines).split("\n");
         StringBuilder sb = new StringBuilder();
         for (int i = Math.max(0, lines.length - LOG_LINES); i < lines.length; i++) {
             sb.append(lines[i]).append('\n');
         }
-        Settings.Global.putString(cr, LOG, sb.toString());
+        Settings.Global.putString(c.getContentResolver(), LOG, sb.toString());
     }
 
     static String readLog(Context c) {

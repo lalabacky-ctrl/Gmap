@@ -466,6 +466,9 @@ public class SettingsActivity extends Activity {
     private void assign(Slot slot, String action) {
         Config.set(this, slot.key, slot.clicks, action);
         updateSlots();
+        if (action.startsWith(Config.APP_PREFIX)) {
+            Preloader.start(getApplicationContext(), Collections.singleton(action));
+        }
     }
 
     /** Đổi nội dung hộp đang mở sang danh sách app, không đóng rồi mở lại để khỏi chớp màn hình. */

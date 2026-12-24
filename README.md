@@ -17,6 +17,7 @@ Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳn
 - Thêm icon **AutoKey** để gán nút. Màn hình này chạy tiến trình riêng, có lỗi cũng không kéo theo
   phần xử lý phím.
 - Tự chạy ngầm lúc máy vừa lên và lúc vừa cài đè xong, không phải mở app.
+- Mở app nhanh: bỏ hiệu ứng chuyển cảnh, và nạp sẵn các app đã gán ở phía sau (xem [Mở app nhanh](#mở-app-nhanh)).
 
 Nút chưa gán gì thì xe xử lý y như cũ. Các nút khác (âm lượng, nghe gọi, giọng nói) không bị đụng tới,
 code giống hệt AutoKeyServer theo xe `26020313`.
@@ -34,6 +35,16 @@ Giữ bài kế / bài trước thì tua, nếu app có tua. YouTube không có 
 
 Muốn biết lệnh vào đâu, mở **Nhật ký** trong AutoKey: `Nút bài kế → YouTube ReVanced`,
 hoặc `Nút bài kế → để xe xử lý (lý do)`.
+
+## Mở app nhanh
+
+- Nút chỉ gán **bấm 1 lần**: app mở ngay lúc ngón tay vừa nhấn xuống.
+- Có gán thêm bấm 2 hoặc 3 lần: bấm 1 lần phải chờ 0,3 giây xem có bấm tiếp không. Chỉnh ở **Nhịp bấm**: muốn ăn
+  nhanh hơn thì chọn **Rất nhanh** (0,2 giây), hay bị tính thiếu lần thì chọn chậm hơn.
+- App hiện ra liền, không trượt như lúc bấm icon (Android 9 mất tới 0,6 giây cho đoạn trượt).
+- Máy lên được chừng 20 giây thì các app đã gán được nạp sẵn ở phía sau, nên lần mở đầu tiên cũng đỡ chờ. App không hiện
+  lên, không tự phát gì. Vừa gán app nào thì app đó cũng được nạp sẵn luôn. App bị **Buộc dừng**, chưa mở lần nào,
+  hoặc lúc máy đang thiếu bộ nhớ thì không nạp. Máy cần bộ nhớ thì vẫn dọn các app này như thường.
 
 ## Cài
 
@@ -75,8 +86,6 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
   phải thử lại **tất cả** nút vô lăng (âm lượng, chuyển bài, nghe gọi, giọng nói). Có nút lỗi thì gỡ ra.
 - Nếu đang dùng **Coon**, Coon sẽ không nhận được MODE / GELLY nữa.
 - Nếu Coon cài một bản AutoKeyServer mới hơn, nó ghi đè bản này và AutoKey mất.
-- Đã gán bấm 2 hoặc 3 lần thì bấm 1 lần chậm hơn khoảng nửa giây, vì phải chờ lần bấm kế tiếp.
-  Chỉnh ở **Nhịp bấm**: hay bị tính thiếu lần thì chọn chậm hơn, muốn bấm 1 lần ăn nhanh thì chọn nhanh hơn.
 - Giữ lâu (từ 1,2 giây) tính như bấm 1 lần. Riêng khi 1 lần đang để "Như xe": giữ lâu MODE không làm gì, giống xe.
 - App đã gán mà đổi icon (YouTube ReVanced có mục này) hay cập nhật bản mới thì nút vẫn mở được, không phải gán lại.
 - Đang số lùi và camera 360 đang toàn màn hình thì không mở app khác.
@@ -129,7 +138,7 @@ Máy không có KVM vẫn chạy được (chậm):
 | `patch.py` | Tải APK gốc, sửa chỗ nhận nút và chỗ gửi lệnh nhạc, thêm mã và màn hình, ký lại |
 | `axml.py` | Thêm vào manifest màn hình AutoKey và chỗ nhận tin vừa cài đè |
 | `arsc.py`, `icon/` | Đổi icon app sang icon AutoKey |
-| `src/` | Đếm số lần bấm, làm việc đã gán, chọn app cho nút nhạc, màn hình cài đặt |
+| `src/` | Đếm số lần bấm, làm việc đã gán, nạp sẵn app, chọn app cho nút nhạc, màn hình cài đặt |
 | `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon) |
 | `stubs/` | Khai báo giả các lớp có sẵn trong AutoKeyServer, chỉ để biên dịch |
 | `test/may-ao/` | "Xe giả" có bảng nút trên màn hình, app nhạc giả và kịch bản chạy thử trên máy ảo |

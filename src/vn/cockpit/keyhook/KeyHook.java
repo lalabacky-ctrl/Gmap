@@ -21,7 +21,9 @@ import com.flyme.auto.keyserver.manager.AVMManager;
 import com.flyme.auto.keyserver.utils.BinderUtil;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -41,14 +43,26 @@ public final class KeyHook {
     private static final String PERMISSION = "android.permission.INTERACT_ACROSS_USERS_FULL";
     private static final int PRESS = 1;
     private static final int RELEASE = 2;
+    /** Đang mở app thì chừng này sau mới ghi nhật ký: ghi ngay là tranh máy với app, app hiện chậm hơn hẳn. */
+    private static final long LOG_DELAY_MS = 1000;
+    /** Nhiều dòng chờ quá thì ghi luôn. */
+    private static final int MAX_NOTES = 20;
+    /** Màn hình AutoKey hỏi thăm 5 giây một lần. Còn hỏi trong chừng này là còn mở. */
+    private static final long WATCHED_MS = 8_000;
+    /** Máy vừa lên còn bận: chờ chừng này rồi mới nạp sẵn các app đã gán. */
+    private static final long PRELOAD_DELAY_MS = 20_000;
 
     /** App đang chạy phần phím, null ở tiến trình của màn hình cài đặt. */
     static volatile Context keyApp;
     /** Phần phím bắt đầu chạy khi máy đã mở được bao lâu (ms). Không ghi giờ: lúc mới nổ máy giờ có thể còn sai. */
     private static long startedAt;
+    /** Trước lúc này là màn hình AutoKey đang mở: ghi nhật ký ngay để nút trên hình vô lăng nháy theo tay bấm. */
+    private static volatile long watchedUntil;
 
     private static final Map<String, ClickCounter> COUNTERS = new HashMap<>();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    /** Các dòng nhật ký chờ ghi chung một lần. */
+    private static final List<Note> NOTES = new ArrayList<>();
     /** Một luồng ghi nhật ký, tự tắt khi rảnh. */
     private static final Executor LOG_WRITER = new ThreadPoolExecutor(0, 1, 10, TimeUnit.SECONDS,
             new LinkedBlockingQueue<Runnable>());
@@ -61,6 +75,17 @@ public final class KeyHook {
             MAIN.removeCallbacks(r);
         }
     };
+
+    /** Một dòng nhật ký chờ ghi. */
+    private static final class Note {
+        final long at = System.currentTimeMillis();
+        final String line, action;
+
+        Note(String line, String action) {
+            this.line = line;
+            this.action = action;
+        }
+    }
 
     private KeyHook() {
     }
@@ -97,7 +122,7 @@ public final class KeyHook {
      * @return true nếu đây là tiến trình của màn hình cài đặt: KHÔNG được khởi động phần phím,
      *         nếu không mỗi phím sẽ bị xử lý hai lần.
      */
-    public static boolean init(Context context) {
+    public static boolean init(final Context context) {
         if (isSettingsProcess()) return true;
         keyApp = context;
         startedAt = SystemClock.elapsedRealtime();
@@ -107,7 +132,23 @@ public final class KeyHook {
         } catch (Throwable t) {
             Log.w(TAG, "không đăng ký được bộ nhận lệnh", t);
         }
+        MAIN.postDelayed(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (booted()) Preloader.start(asCurrentUser(context), Config.apps(context));
+                    else MAIN.postDelayed(this, PRELOAD_DELAY_MS);
+                } catch (Throwable t) {
+                    Log.w(TAG, "không nạp sẵn được app", t);
+                }
+            }
+        }, PRELOAD_DELAY_MS);
         return false;
+    }
+
+    /** Máy đã khởi động xong chưa. Xe gọi phần phím dậy từ khá sớm. */
+    private static boolean booted() throws ReflectiveOperationException {
+        return "1".equals(Class.forName("android.os.SystemProperties").getMethod("get", String.class)
+                .invoke(null, "sys.boot_completed"));
     }
 
     /**
@@ -121,7 +162,7 @@ public final class KeyHook {
             final boolean claimed = Config.claims(app, key);
             note(app, Config.keyName(key)
                     + (state == PRESS ? " nhấn" : state == RELEASE ? " nhả" : " (" + state + ")")
-                    + (claimed ? "" : " — để xe xử lý"), null);
+                    + (claimed ? "" : " — để xe xử lý"), null, SystemClock.elapsedRealtime() > watchedUntil);
             if (!claimed) return false;
             MAIN.post(new Runnable() {
                 @Override public void run() {
@@ -140,24 +181,51 @@ public final class KeyHook {
     }
 
     /**
-     * Ghi nhật ký ở luồng riêng: ghi Settings và đọc tên app đều chậm, không được bắt phím chờ.
+     * Ghi một dòng nhật ký.
      *
      * @param action việc sắp làm, hoặc null
      */
-    static void note(final Context app, final String line, final String action) {
+    static void note(Context app, String line, String action) {
+        note(app, line, action, action != null && action.startsWith(Config.APP_PREFIX));
+    }
+
+    /** @param later app sắp mở: gom dòng này lại, chờ app hiện ra rồi mới ghi */
+    private static void note(final Context app, String line, String action, boolean later) {
         Log.i(TAG, action == null ? line : line + " → " + action);
-        final long at = System.currentTimeMillis();
+        synchronized (NOTES) {
+            NOTES.add(new Note(line, action));
+            later &= NOTES.size() < MAX_NOTES;
+        }
+        MAIN.removeCallbacksAndMessages(NOTES);
+        MAIN.postAtTime(new Runnable() {
+            @Override public void run() { writeNotes(app); }
+        }, NOTES, SystemClock.uptimeMillis() + (later ? LOG_DELAY_MS : 0));
+    }
+
+    /** Ghi các dòng đang chờ ở luồng riêng: ghi Settings và đọc tên app đều chậm, không được bắt phím chờ. */
+    private static void writeNotes(final Context app) {
+        final List<Note> notes;
+        synchronized (NOTES) {
+            notes = new ArrayList<>(NOTES);
+            NOTES.clear();
+        }
         try {
             LOG_WRITER.execute(new Runnable() {
-                @Override public void run() {
-                    try {
-                        Config.log(app, at, action == null ? line
-                                : line + " → " + Config.label(asCurrentUser(app), action));
-                    } catch (Throwable t) {
-                        Log.w(TAG, "không ghi được nhật ký", t);
-                    }
-                }
+                @Override public void run() { write(app, notes); }
             });
+        } catch (Throwable t) {
+            Log.w(TAG, "không ghi được nhật ký", t);
+        }
+    }
+
+    private static void write(Context app, List<Note> notes) {
+        try {
+            StringBuilder lines = new StringBuilder();
+            for (Note n : notes) {
+                lines.append(Config.logLine(n.at, n.action == null ? n.line
+                        : n.line + " → " + Config.label(asCurrentUser(app), n.action)));
+            }
+            Config.log(app, lines.toString());
         } catch (Throwable t) {
             Log.w(TAG, "không ghi được nhật ký", t);
         }
@@ -224,7 +292,9 @@ public final class KeyHook {
         if (name == null) return;
         Intent i = Config.launcher();
         i.setComponent(name);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        // Không hiệu ứng: chuyển từ app này sang app khác, Android trượt mất hơn nửa giây mới hiện trọn.
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+                | Intent.FLAG_ACTIVITY_NO_ANIMATION);
         try {
             Context.class.getMethod("startActivityAsUser", Intent.class, UserHandle.class)
                     .invoke(context, i, currentUser());
@@ -278,6 +348,7 @@ public final class KeyHook {
                 try {
                     String cmd = intent.getStringExtra("cmd");
                     if ("ping".equals(cmd)) {
+                        watchedUntil = SystemClock.elapsedRealtime() + WATCHED_MS;
                         if (isOrderedBroadcast()) setResult(1, Long.toString(startedAt), null);
                     } else if ("avm".equals(cmd)) {
                         AVMManager.INSTANCE.controlAVM();

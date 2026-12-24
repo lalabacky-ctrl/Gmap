@@ -47,6 +47,16 @@ may_len() { # tắt hẳn AutoKey rồi báo "máy vừa lên", không mở app,
       -n $APP/vn.cockpit.keyhook.WakeReceiver >/dev/null; sleep $((CHO + 5))"
 }
 
+nap_san() { # tên, gói, app phải được nạp sẵn phía sau không (co / khong)
+  local thay=khong
+  for _ in $(seq 1 12); do
+    $ADB shell pidof "$2" >/dev/null && thay=co && break
+    sleep 3
+  done
+  $ADB shell dumpsys activity activities | grep -m1 mResumedActivity | grep -q "$2" && thay="hiện cả lên màn hình"
+  if [ "$thay" = "$3" ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | nạp sẵn: $thay"; hong=$((hong + 1)); fi
+}
+
 DOI_NGUON="onRelease短按逻辑"    # việc gốc của MODE: đổi nguồn âm
 CAMERA="controlAVM"
 SET=com.android.settings; NHA=com.android.launcher3
@@ -66,6 +76,7 @@ thu "GELLY bấm 2 lần: mở Đồng hồ" $GELLY 2 80 120 com.android.deskclo
 thu "GELLY bấm 1 lần: về màn hình chính" $GELLY 1 80 120 $NHA "GELLY bấm 1 lần"
 gan mode 1 $APP_CALC; gan mode 2 -
 thu "MODE chỉ gán 1 lần = Máy tính: mở ngay" $MODE 1 80 120 com.android.calculator2 "MODE bấm 1 lần"
+thu "App hiện ra liền, không chạy hiệu ứng chuyển cảnh" $MODE 1 80 120 com.android.calculator2 "START u0 .*flg=0x10210000 cmp=com.android.calculator2"
 gan mode 1 app:khong.co/khong.co.App
 thu "MODE gán app đã gỡ: không mở gì, không sập" $MODE 1 80 120 $SET "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
 gan mode 1 app:${ICON}1; doi_icon 2 1
@@ -77,6 +88,11 @@ gan mode 1 khong
 thu "MODE gán không làm gì: đứng yên" $MODE 1 80 120 $SET "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
 gan mode 1 $APP_CALC; may_len
 thu "Máy vừa lên, chưa mở AutoKey: nút chạy ngay" $MODE 1 80 120 com.android.calculator2 "MODE bấm 1 lần"
+gan mode 1 $APP_CLOCK
+$ADB shell "input keyevent HOME; sleep 2; am kill com.android.deskclock"; may_len
+nap_san "Máy vừa lên, chưa bấm gì: app đã gán được nạp sẵn phía sau" com.android.deskclock co
+$ADB shell am force-stop com.android.deskclock; may_len
+nap_san "App bị buộc dừng: không tự nạp" com.android.deskclock khong
 gan mode 1 -
 
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong tình huống hỏng."; exit 1; }

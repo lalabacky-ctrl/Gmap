@@ -89,7 +89,7 @@ public final class NutGia extends View {
         if (cause != e) line.append(" ← ").append(cause);
         StackTraceElement[] calls = cause.getStackTrace();
         for (int i = 0; i < Math.min(calls.length, 8); i++) line.append(" ← ").append(calls[i]);
-        Config.log(app, System.currentTimeMillis(), line.toString().replace('\n', ' '));
+        Config.log(app, Config.logLine(System.currentTimeMillis(), line.toString().replace('\n', ' ')));
     }
 
     private NutGia(Context app, CarPropertyManager car) {
