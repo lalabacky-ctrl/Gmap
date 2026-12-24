@@ -42,9 +42,10 @@ hoặc `Nút bài kế → để xe xử lý (lý do)`.
 - Có gán thêm bấm 2 hoặc 3 lần: bấm 1 lần phải chờ 0,3 giây xem có bấm tiếp không. Chỉnh ở **Nhịp bấm**: muốn ăn
   nhanh hơn thì chọn **Rất nhanh** (0,2 giây), hay bị tính thiếu lần thì chọn chậm hơn.
 - App hiện ra liền, không trượt như lúc bấm icon (Android 9 mất tới 0,6 giây cho đoạn trượt).
-- Máy lên được chừng 20 giây thì các app đã gán được nạp sẵn ở phía sau, nên lần mở đầu tiên cũng đỡ chờ. App không hiện
-  lên, không tự phát gì. Vừa gán app nào thì app đó cũng được nạp sẵn luôn. App bị **Buộc dừng**, chưa mở lần nào,
-  hoặc lúc máy đang thiếu bộ nhớ thì không nạp. Máy cần bộ nhớ thì vẫn dọn các app này như thường.
+- Máy lên được chừng 20 giây thì các app đã gán được nạp sẵn, nằm chờ phía sau chứ không hiện lên, nên lần mở đầu
+  tiên cũng đỡ chờ. App nặng như YouTube thì thấy rõ, app nhẹ thì gần như không khác. Vừa gán app nào thì app đó
+  cũng được nạp sẵn luôn. App bị **Buộc dừng**, chưa mở lần nào, hoặc lúc máy đang thiếu bộ nhớ thì không nạp.
+  Máy cần bộ nhớ thì vẫn dọn các app này như thường.
 
 ## Cài
 
