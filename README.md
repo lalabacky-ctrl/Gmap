@@ -84,9 +84,9 @@ chờ nhả tay ra mới làm, vì lúc vừa nhấn xuống chưa biết là b�
 
 Vẫn báo **Chưa chạy** thì khởi động lại đầu máy một lần.
 
-Từ đó nó tự chạy ngầm mỗi lần máy lên, không hiện gì trên màn hình. Muốn kiểm tra: khởi động lại đầu máy, bấm nút
-trên vô lăng trước, rồi mở AutoKey xem giờ ở **● Đang chạy từ …** có đúng lúc máy lên không. **Nhật ký** cũng có dòng
-`Bắt đầu chạy, … giây sau khi bật máy`.
+Từ đó nó tự chạy ngầm mỗi lần máy lên, không hiện gì trên màn hình trừ app chọn ở ô **Lúc máy lên**. Muốn kiểm tra:
+khởi động lại đầu máy, bấm nút trên vô lăng trước, rồi mở AutoKey xem giờ ở **● Đang chạy từ …** có đúng lúc máy lên
+không. **Nhật ký** cũng có dòng `Bắt đầu chạy, … giây sau khi bật máy`.
 
 File trong thư mục `apk/` là bản GitHub dựng và đã chạy thử trên máy ảo. Bản dựng của từng lần sửa code nằm ở
 tab **Actions** → lần chạy "Build APK" → mục **AutoKey** cuối trang.
