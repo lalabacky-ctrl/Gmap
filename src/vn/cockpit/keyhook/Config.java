@@ -5,6 +5,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
@@ -40,10 +41,12 @@ final class Config {
     static final String NONE = "khong";
     static final String CAMERA_360 = "cam360";
     static final String GO_HOME = "man_hinh_chinh";
+    /** Về app xem ngay trước app đang hiện. */
+    static final String LAST_APP = "app_truoc";
     static final String APP_PREFIX = "app:";
     /** Trong nhật ký: app nhận lệnh của nút nhạc. */
     static final String PLAYER_PREFIX = "phat:";
-    /** Trong nhật ký: bấm lại nên quay về app này. */
+    /** Trong nhật ký: quay về app này. */
     static final String BACK_PREFIX = "ve:";
 
     /** Nhịp bấm: chờ lần bấm kế tiếp bao lâu (ms) và tên gọi. */
@@ -53,6 +56,7 @@ final class Config {
     private static final int DEFAULT_WINDOW = 300;
     private static final String WINDOW = "autokey_thoi_gian_cho";
     private static final String START_APP = "autokey_khoi_dong";
+    private static final String AUTO_UPDATE = "autokey_tu_cap_nhat";
     private static final String LOG = "autokey_nhat_ky";
     private static final int LOG_LINES = 40;
     private static final String STARTED = "Bắt đầu chạy";
@@ -123,6 +127,28 @@ final class Config {
         Settings.Global.putString(c.getContentResolver(), START_APP, action);
     }
 
+    /** Có bản mới thì tự tải, tự cài. Mặc định là có. */
+    static boolean autoUpdate(Context c) {
+        return Settings.Global.getInt(c.getContentResolver(), AUTO_UPDATE, 1) != 0;
+    }
+
+    static void setAutoUpdate(Context c, boolean on) {
+        Settings.Global.putInt(c.getContentResolver(), AUTO_UPDATE, on ? 1 : 0);
+    }
+
+    /** Bản AutoKey đang cài trên máy. */
+    static int version(Context c) {
+        return installed(c).versionCode;
+    }
+
+    static PackageInfo installed(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException(e); // chính mình đang chạy đây
+        }
+    }
+
     static int window(Context c) {
         return Settings.Global.getInt(c.getContentResolver(), WINDOW, DEFAULT_WINDOW);
     }
@@ -182,9 +208,10 @@ final class Config {
      *
      * @param uptime máy đã mở được bao lâu (ms)
      */
-    static String started(long uptime) {
+    static String started(int version, long uptime) {
         long seconds = uptime / 1000;
-        return STARTED + ", " + (seconds < 120 ? seconds + " giây" : seconds / 60 + " phút") + " sau khi bật máy";
+        return STARTED + " bản " + version + ", "
+                + (seconds < 120 ? seconds + " giây" : seconds / 60 + " phút") + " sau khi bật máy";
     }
 
     static boolean isRaw(String line) {
@@ -238,6 +265,7 @@ final class Config {
         if (NONE.equals(action)) return "Không làm gì";
         if (CAMERA_360.equals(action)) return "Mở / tắt camera 360";
         if (GO_HOME.equals(action)) return "Về màn hình chính";
+        if (LAST_APP.equals(action)) return "Về app trước";
         if (action.startsWith(APP_PREFIX)) {
             PackageManager pm = c.getPackageManager();
             ActivityInfo entry = entry(pm, action);

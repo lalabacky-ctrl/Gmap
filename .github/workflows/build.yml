@@ -23,7 +23,23 @@ jobs:
       - name: Build AutoKey.apk
         run: python3 patch.py AutoKey.apk
 
+      # App trên xe tải hai file này về: lệch nhau thì xe không cập nhật được.
+      - name: Tờ khai apk/phien-ban.json phải khớp apk/AutoKey.apk
+        run: |
+          python3 - <<'EOF'
+          import hashlib, json, os, pathlib, subprocess
+          from patch import newest
+          info = json.load(open("apk/phien-ban.json", encoding="utf-8"))
+          apk = open("apk/AutoKey.apk", "rb").read()
+          assert (info["size"], info["sha256"]) == (len(apk), hashlib.sha256(apk).hexdigest()), "khác file"
+          aapt = newest(pathlib.Path(os.environ["ANDROID_HOME"], "build-tools")) / "aapt"
+          badging = subprocess.check_output([aapt, "dump", "badging", "apk/AutoKey.apk"], text=True)
+          assert f"versionCode='{info['versionCode']}'" in badging, "khác versionCode"
+          EOF
+
       - uses: actions/upload-artifact@v4
         with:
           name: AutoKey
-          path: AutoKey.apk
+          path: |
+            AutoKey.apk
+            phien-ban.json

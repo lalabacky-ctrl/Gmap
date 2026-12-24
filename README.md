@@ -1,11 +1,11 @@
 # AutoKey
 
-Gán **nút vô lăng** trên đầu máy ECARX/Geely (IHU689G): bấm 1, 2, 3 lần hoặc giữ để mở một ứng dụng,
+Gán **nút vô lăng** trên đầu máy ECARX/Geely (IHU689G): bấm 1, 2, 3 lần hoặc giữ để mở một ứng dụng, về app trước,
 mở/tắt camera 360, về màn hình chính, hoặc không làm gì. Dùng được hai nút **MODE** và **GELLY**.
 
-Đang xem app đó mà bấm lại thì quay về app trước. Chọn được một app tự mở lúc máy lên.
-
 Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳng app đang phát như YouTube, Spotify.
+
+Chọn được một app tự mở lúc máy lên. Có bản mới thì AutoKey tự tải, tự cài.
 
 **Chưa thử trên xe thật.** Đã chạy thử trên máy ảo Android 9 với "xe giả".
 
@@ -21,6 +21,7 @@ Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳn
 - Tự chạy ngầm lúc máy vừa lên và lúc vừa cài đè xong, không phải mở app.
 - Mở app nhanh: bỏ hiệu ứng chuyển cảnh, và nạp sẵn các app đã gán ở phía sau (xem [Mở app nhanh](#mở-app-nhanh)).
 - Tự mở một app đã chọn mỗi lần máy lên (xem [Lúc máy lên](#lúc-máy-lên)).
+- Tự cập nhật từ kho này (xem [Tự cập nhật](#tự-cập-nhật)).
 
 Nút chưa gán gì thì xe xử lý y như cũ. Các nút khác (âm lượng, nghe gọi, giọng nói) không bị đụng tới,
 code giống hệt AutoKeyServer theo xe `26020313`.
@@ -39,10 +40,16 @@ Giữ bài kế / bài trước thì tua, nếu app có tua. YouTube không có 
 Muốn biết lệnh vào đâu, mở **Nhật ký** trong AutoKey: `Nút bài kế → YouTube ReVanced`,
 hoặc `Nút bài kế → để xe xử lý (lý do)`.
 
-## Bấm lại để về app trước
+## Về app trước
 
-Ví dụ MODE gán YouTube: đang xem bản đồ, bấm MODE ra YouTube, bấm MODE lần nữa là về lại bản đồ. YouTube mở từ màn
-hình chính thì bấm lại là về màn hình chính. Bấm 2, 3 lần hay giữ nút cũng vậy, miễn nút đó gán một app.
+**Cách 1: gán hẳn việc "Về app trước" cho một nút**, ví dụ giữ MODE. Đang ở app nào bấm cũng về app vừa xem trước đó, bấm
+lần nữa thì quay lại, cứ thế qua lại giữa hai app. Màn hình chính không tính là app: nằm chen giữa thì bỏ qua, đang ở
+màn hình chính mà bấm thì ra app xem gần nhất. Chỉ mới mở một app thì về màn hình chính. Camera 360 đang phủ lên thì bấm
+là tắt camera, thấy lại app.
+
+**Cách 2: bấm lại chính nút đã mở app**, không phải gán gì thêm. Ví dụ MODE gán YouTube: đang xem bản đồ, bấm MODE ra
+YouTube, bấm MODE lần nữa là về lại bản đồ. YouTube mở từ màn hình chính thì bấm lại là về màn hình chính. Bấm 2, 3 lần
+hay giữ nút cũng vậy, miễn nút đó gán một app.
 
 - App vừa mở thì chờ 1 giây (app chưa chạy sẵn: 3 giây) rồi mới bấm lại được. Nhờ vậy lỡ tay bấm liền hai cái, hay thấy
   app lên chậm mà bấm thêm, thì nó không bật ngược lại.
@@ -73,6 +80,23 @@ chờ nhả tay ra mới làm, vì lúc vừa nhấn xuống chưa biết là b�
   cũng được nạp sẵn luôn. App bị **Buộc dừng**, chưa mở lần nào, hoặc lúc máy đang thiếu bộ nhớ thì không nạp.
   Máy cần bộ nhớ thì vẫn dọn các app này như thường.
 
+## Tự cập nhật
+
+Mỗi lần máy lên, rồi cứ 6 tiếng một lần, AutoKey hỏi thư mục `apk/` trên nhánh `main` của kho này xem có bản mới không.
+Có thì tải về để đó, **lần máy lên sau mới cài**, vì lúc cài nút vô lăng ngưng chừng 20 giây. Không phải bấm gì, các nút
+đã gán còn nguyên.
+
+- Muốn có liền thì đỗ xe, mở AutoKey, bấm **Cập nhật** ở góc trên bên phải → **Cài ngay**. Tắt tự cập nhật cũng ở đó.
+- Đầu máy phải có mạng. Không có mạng, hoặc tắt máy lúc đang tải, thì lần sau tự tải lại.
+- File phải đúng cỡ và đúng mã SHA-256 ghi trong `apk/phien-ban.json`, đúng khóa ký, thì mới được cài. Không cài được thì
+  bản cũ vẫn chạy, lý do ghi trong **Nhật ký**.
+- Bản `2026122402` trở về trước chưa có phần này, phải cài tay lên bản mới một lần.
+- **Ai đẩy được lên nhánh `main` thì đổi được app trên xe**: khóa ký là khóa công khai của Android, không giữ cửa được.
+  Giữ kỹ tài khoản GitHub, bật xác thực hai bước.
+
+Phát hành bản mới: tăng `NEW_VERSION`, sửa `NEWS` trong `patch.py`, đẩy mã lên cho GitHub dựng, rồi chép `AutoKey.apk` và
+`phien-ban.json` vừa dựng vào `apk/` trên `main`. Hai file phải đi chung.
+
 ## Cài
 
 1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2026122402`, dưới 6 MB), chép vào USB.
@@ -86,7 +110,7 @@ Vẫn báo **Chưa chạy** thì khởi động lại đầu máy một lần.
 
 Từ đó nó tự chạy ngầm mỗi lần máy lên, không hiện gì trên màn hình trừ app chọn ở ô **Lúc máy lên**. Muốn kiểm tra:
 khởi động lại đầu máy, bấm nút trên vô lăng trước, rồi mở AutoKey xem giờ ở **● Đang chạy từ …** có đúng lúc máy lên
-không. **Nhật ký** cũng có dòng `Bắt đầu chạy, … giây sau khi bật máy`.
+không. **Nhật ký** cũng có dòng `Bắt đầu chạy bản …, … giây sau khi bật máy`.
 
 File trong thư mục `apk/` là bản GitHub dựng và đã chạy thử trên máy ảo. Bản dựng của từng lần sửa code nằm ở
 tab **Actions** → lần chạy "Build APK" → mục **AutoKey** cuối trang.
@@ -126,7 +150,7 @@ giả lập thiếu thư viện `android.car` và `com.ecarx.xui` của xe. Auto
 
 `test/may-ao/build.sh` ghép thêm một "xe giả" thành bản giả lập, icon tên **AutoKey giả lập**. Bản này có bảng nút
 nổi trên mọi app: bấm GELLY, MODE, nút nhạc bằng chuột như bấm nút thật. Kéo bảng để dời chỗ, bấm dấu trừ để thu gọn.
-Camera 360 thì hiện một hình giả. **Chỉ dùng cho giả lập, đừng cài lên ô tô.**
+Camera 360 thì hiện một hình giả. Có bản mới thì nó chỉ báo, phải cài tay. **Chỉ dùng cho giả lập, đừng cài lên ô tô.**
 
 Cài mới thì **mở AutoKey một lần**, từ đó bảng nút tự hiện mỗi lần giả lập khởi động. Android không cho app vừa cài,
 chưa mở lần nào, tự chạy. Trên xe AutoKey là app hệ thống nên không bị luật này.
@@ -157,6 +181,14 @@ bash test/may-ao/kich-ban-nhac.sh
 bash test/may-ao/kich-ban-may-len.sh
 ```
 
+`kich-ban-cap-nhat.sh` thử tự cập nhật, với hai bản cũ / mới và một GitHub giả chạy trên máy tính. Máy ảo phải mở với
+`-writable-system`:
+
+```
+bash test/may-ao/cap-nhat/build.sh cap-nhat-gia keys/platform.p12
+bash test/may-ao/kich-ban-cap-nhat.sh cap-nhat-gia
+```
+
 Máy không có KVM vẫn chạy được (chậm):
 `ANDROID_I_WANT_MY_TCG=yes emulator -avd hu9 -accel off -no-window`.
 
@@ -164,14 +196,14 @@ Máy không có KVM vẫn chạy được (chậm):
 
 | Chỗ | Là gì |
 | --- | --- |
-| `apk/` | File APK để tải về cài |
+| `apk/` | File APK để cài, và tờ khai `phien-ban.json` để app trên xe biết có bản mới |
 | `patch.py` | Tải APK gốc, sửa chỗ nhận nút và chỗ gửi lệnh nhạc, thêm mã và màn hình, ký lại |
-| `axml.py` | Thêm vào manifest màn hình AutoKey và chỗ nhận tin vừa cài đè |
+| `axml.py` | Thêm vào manifest màn hình AutoKey, chỗ nhận tin máy vừa lên, việc tự cập nhật |
 | `arsc.py`, `icon/` | Đổi icon app sang icon AutoKey |
-| `src/` | Đếm số lần bấm, làm việc đã gán, quay về app trước, tự mở app lúc máy lên, nạp sẵn app, chọn app cho nút nhạc, màn hình cài đặt |
+| `src/` | Đếm số lần bấm, làm việc đã gán, quay về app trước, tự mở app lúc máy lên, nạp sẵn app, chọn app cho nút nhạc, tự cập nhật, màn hình cài đặt |
 | `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon) |
 | `stubs/` | Khai báo giả các lớp có sẵn trong AutoKeyServer, chỉ để biên dịch |
-| `test/may-ao/` | "Xe giả" có bảng nút trên màn hình, app nhạc giả và kịch bản chạy thử trên máy ảo |
+| `test/may-ao/` | "Xe giả" có bảng nút trên màn hình, app nhạc giả, GitHub giả và kịch bản chạy thử trên máy ảo |
 
 Build trên máy tính: `bash tools/tao-khoa-platform.sh tai`, rồi `python3 patch.py`
 (cần JDK, Maven, Android SDK trong `ANDROID_HOME`).

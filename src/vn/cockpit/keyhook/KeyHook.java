@@ -64,7 +64,7 @@ public final class KeyHook {
     /** Trước lúc này là màn hình AutoKey đang mở: ghi nhật ký ngay để nút trên hình vô lăng nháy theo tay bấm. */
     private static volatile long watchedUntil;
 
-    /** App của lần bấm vừa rồi, app đã quay về (null là đã mở chính nó), và lúc nào thì coi như hiện xong. */
+    /** App của lần bấm vừa rồi (hay LAST_APP), app đã quay về (null là không có), và lúc nào thì coi như hiện xong. */
     private static String lastApp;
     private static Tasks.Task lastBack;
     private static long settledAt;
@@ -136,7 +136,11 @@ public final class KeyHook {
         if (isSettingsProcess()) return true;
         keyApp = context;
         startedAt = SystemClock.elapsedRealtime();
-        note(context, Config.started(startedAt), null);
+        try {
+            note(context, Config.started(Config.version(context), startedAt), null);
+        } catch (Throwable t) {
+            Log.w(TAG, "không ghi được lúc bắt đầu chạy", t);
+        }
         try {
             register(context);
         } catch (Throwable t) {
@@ -280,8 +284,8 @@ public final class KeyHook {
                 + (slot == Config.HOLD ? " giữ" : longHold ? " giữ lâu" : " bấm " + slot + " lần");
         try {
             String action = Config.get(app, key, slot);
-            if (action.startsWith(Config.APP_PREFIX)) {
-                pressApp(app, line, action);
+            if (action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action)) {
+                switchApp(app, line, action);
                 return;
             }
             lastApp = null;
@@ -301,23 +305,27 @@ public final class KeyHook {
         }
     }
 
-    /** Mở app đã gán. Nó đang hiện sẵn thì quay về app nằm ngay dưới nó. */
-    private static void pressApp(Context app, String line, String action) throws Exception {
+    /** Mở app đã gán, nó đang hiện sẵn thì quay về app nằm ngay dưới nó. Hoặc về app trước. */
+    private static void switchApp(Context app, String line, String action) throws Exception {
         if (!canStartApp()) {
             note(app, line + " → đang lùi xe, không mở app", null);
             return;
         }
         Startup.cancel();
-        int user = currentUser(); // hỏi một lần rồi dùng lại: mỗi lần hỏi là app mở chậm đi một chút
-        ComponentName name = component(app, action, user);
-        if (name == null) {
-            note(app, line, action);
+        boolean previous = Config.LAST_APP.equals(action);
+        if (previous && cameraShown()) { // camera 360 đang phủ lên app: tắt nó là về lại app
+            note(app, line, Config.CAMERA_360);
+            AVMManager.INSTANCE.controlAVM();
             return;
         }
-        Tasks.Task back = back(name.getPackageName(), user);
-        if (back == null) {
+        int user = currentUser(); // hỏi một lần rồi dùng lại: mỗi lần hỏi là app mở chậm đi một chút
+        ComponentName name = previous ? null : component(app, action, user);
+        Tasks.Task back = previous ? back(action, user) : name == null ? null : back(name.getPackageName(), user);
+        if (back == null && previous) {
+            note(app, line + " → chưa có app nào để về", null);
+        } else if (back == null) {
             note(app, line, action);
-            open(app, name, user);
+            if (name != null) open(app, name, user);
         } else if (back.home) {
             note(app, line, Config.GO_HOME);
             replayDefault(app, Config.HOME);
@@ -329,19 +337,22 @@ public final class KeyHook {
     }
 
     /**
-     * App để quay về, null là cứ mở app này.
+     * App để quay về, null là không có: cứ mở app này.
      *
      * App hiện chậm hay lỡ tay thì người ta bấm thêm cái nữa: khi đó làm lại đúng việc vừa làm, kẻo nó bật qua bật lại.
+     *
+     * @param from gói của app đang bấm mở, hoặc LAST_APP là từ app nào cũng về
      */
-    private static Tasks.Task back(String packageName, int user) {
+    private static Tasks.Task back(String from, int user) {
         long now = SystemClock.uptimeMillis();
-        if (!packageName.equals(lastApp) || now >= settledAt) {
+        if (!from.equals(lastApp) || now >= settledAt) {
             Tasks tasks = Tasks.now();
-            lastBack = tasks.under(packageName, user);
+            boolean any = Config.LAST_APP.equals(from);
+            lastBack = any ? tasks.previous(user) : tasks.under(from, user);
             // Camera 360 đang phủ lên thì người lái không thấy app nằm dưới: bấm là muốn thấy nó.
             if (lastBack != null && cameraShown()) lastBack = null;
-            lastApp = packageName;
-            settledAt = now + (tasks.has(packageName) ? SETTLE_MS : SETTLE_COLD_MS);
+            lastApp = from;
+            settledAt = now + (any || tasks.has(from) ? SETTLE_MS : SETTLE_COLD_MS);
         }
         return lastBack;
     }

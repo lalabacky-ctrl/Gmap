@@ -1,6 +1,7 @@
-"""Sửa AndroidManifest.xml dạng nhị phân: thêm màn hình "AutoKey", chỗ nhận tin máy vừa lên, và tăng versionCode.
+"""Sửa AndroidManifest.xml dạng nhị phân: thêm màn hình "AutoKey", chỗ nhận tin máy vừa lên, việc tự cập nhật,
+quyền vào mạng, và tăng versionCode.
 
-Chỉ sửa đúng ba chỗ này, phần còn lại của manifest giữ nguyên từng byte (trừ số thứ tự chuỗi).
+Chỉ sửa đúng các chỗ này, phần còn lại của manifest giữ nguyên từng byte (trừ số thứ tự chuỗi).
 """
 import struct
 
@@ -10,7 +11,7 @@ NONE = 0xFFFFFFFF
 TYPE_REFERENCE, TYPE_STRING, TYPE_NUMBER, TYPE_FLAGS, TYPE_BOOLEAN = 0x01, 0x03, 0x10, 0x11, 0x12
 
 # Mã tài nguyên của các thuộc tính android:...
-ATTR_THEME, ATTR_LABEL, ATTR_NAME = 0x01010000, 0x01010001, 0x01010003
+ATTR_THEME, ATTR_LABEL, ATTR_NAME, ATTR_PERMISSION = 0x01010000, 0x01010001, 0x01010003, 0x01010006
 ATTR_EXPORTED, ATTR_PROCESS, ATTR_PRIORITY, ATTR_CONFIG_CHANGES = 0x01010010, 0x01010011, 0x0101001C, 0x0101001F
 # Nền đen cho khoảnh khắc trước khi màn hình vẽ xong (theme của app gốc là nền trắng).
 THEME_BLACK_NO_TITLE_BAR = 0x01030009
@@ -163,23 +164,44 @@ class Manifest:
             ("process", ATTR_PROCESS, TYPE_STRING, process),
         ], [("action", action) for action in actions], [("priority", ATTR_PRIORITY, TYPE_NUMBER, 999)])
 
-    def _add(self, tag, attrs, filters, filter_attrs=()):
-        """Thêm một thành phần có đúng một intent-filter vào cuối <application>."""
-        ends = [i for i, c in enumerate(self.chunks) if self._tag(c) == (END, "application")]
-        if len(ends) != 1:
-            raise ValueError("Không tìm thấy </application>")
-        at = ends[0]
-        line = struct.unpack_from("<I", self.chunks[at], 8)[0]
+    def add_job(self, name, process):
+        """Việc hẹn giờ, chỉ Android gọi được."""
+        self._add("service", [
+            ("name", ATTR_NAME, TYPE_STRING, name),
+            ("permission", ATTR_PERMISSION, TYPE_STRING, "android.permission.BIND_JOB_SERVICE"),
+            ("exported", ATTR_EXPORTED, TYPE_BOOLEAN, False),
+            ("process", ATTR_PROCESS, TYPE_STRING, process),
+        ])
+
+    def add_permission(self, name):
+        at, line = self._only(START, "application")
+        self.chunks[at:at] = [self._start("uses-permission", [("name", ATTR_NAME, TYPE_STRING, name)], line),
+                              self._end("uses-permission", line)]
+
+    def _only(self, kind, tag):
+        """Vị trí và số dòng của thẻ chỉ có một trong manifest."""
+        found = [i for i, c in enumerate(self.chunks) if self._tag(c) == (kind, tag)]
+        if len(found) != 1:
+            raise ValueError(f"Không tìm thấy đúng một thẻ {tag}")
+        return found[0], struct.unpack_from("<I", self.chunks[found[0]], 8)[0]
+
+    def _add(self, tag, attrs, filters=(), filter_attrs=()):
+        """Thêm một thành phần vào cuối <application>, có filters thì kèm một intent-filter."""
+        at, line = self._only(END, "application")
 
         # Đăng ký trước tên thuộc tính chưa có, để số thứ tự không đổi giữa chừng.
+        self.attribute("permission", ATTR_PERMISSION)
         self.attribute("process", ATTR_PROCESS)
         self.attribute("priority", ATTR_PRIORITY)
         self.attribute("configChanges", ATTR_CONFIG_CHANGES)
 
-        new = [self._start(tag, attrs, line), self._start("intent-filter", filter_attrs, line)]
-        for inner, value in filters:
-            new += [self._start(inner, [("name", ATTR_NAME, TYPE_STRING, value)], line), self._end(inner, line)]
-        new += [self._end("intent-filter", line), self._end(tag, line)]
+        new = [self._start(tag, attrs, line)]
+        if filters:
+            new.append(self._start("intent-filter", filter_attrs, line))
+            for inner, value in filters:
+                new += [self._start(inner, [("name", ATTR_NAME, TYPE_STRING, value)], line), self._end(inner, line)]
+            new.append(self._end("intent-filter", line))
+        new.append(self._end(tag, line))
         self.chunks[at:at] = new
 
     # ---- ghi lại ----

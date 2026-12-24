@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
@@ -63,7 +64,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Màn hình gán nút vô lăng: bấm 1 / 2 / 3 lần hoặc giữ để mở app, camera 360. Chọn cả app tự mở lúc máy lên. */
+/** Màn hình gán nút vô lăng: bấm 1 / 2 / 3 lần hoặc giữ để mở app, camera 360. Chọn app tự mở lúc máy lên, xem bản mới. */
 public class SettingsActivity extends Activity {
     private static final int BG_TOP = 0xFF0A0D13;
     private static final int BG_BOTTOM = 0xFF151C2A;
@@ -71,6 +72,7 @@ public class SettingsActivity extends Activity {
     private static final int TEXT = 0xFFF2F4F8;
     private static final int MUTED = 0xFF8C96AB;
     private static final int FAINT = 0xFF737D93;
+    private static final int GHOST = 0xFFC6CEDD;
     private static final int LINE = 0x1AFFFFFF;
     private static final int OK = 0xFF4CD08A;
     private static final int BAD = 0xFFFF7A6B;
@@ -130,6 +132,9 @@ public class SettingsActivity extends Activity {
     private String lastLog;
     /** Chữ trong hộp nhật ký, null khi hộp không mở. */
     private TextView logView;
+    private TextView updateBtn;
+    /** Hộp cập nhật: tin chính, lời giải thích, nút làm tiếp. null khi chưa mở lần nào. */
+    private TextView updateHead, updateBody, updateGo;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -138,6 +143,10 @@ public class SettingsActivity extends Activity {
             // Chưa chạy thì hỏi liên tục để báo sớm, đang chạy thì hỏi thưa thôi.
             h.postDelayed(this, connected ? 5000 : 1000);
         }
+    };
+
+    private final Runnable updateWatch = new Runnable() {
+        @Override public void run() { showUpdateState(); }
     };
 
     private final ContentObserver logWatch = new ContentObserver(h) {
@@ -226,6 +235,12 @@ public class SettingsActivity extends Activity {
         });
         ghost(bar, "Nhật ký", new View.OnClickListener() {
             @Override public void onClick(View v) { showLog(); }
+        });
+        updateBtn = ghost(bar, "Cập nhật", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                showUpdate(new Dialog(SettingsActivity.this));
+                Update.check(getApplicationContext(), null);
+            }
         });
     }
 
@@ -321,6 +336,9 @@ public class SettingsActivity extends Activity {
         silentPings = 0;
         getContentResolver().registerContentObserver(Config.logUri(), false, logWatch);
         h.post(refresh);
+        Update.watcher = updateWatch;
+        Update.look(getApplicationContext());
+        showUpdateState();
     }
 
     @Override
@@ -328,6 +346,7 @@ public class SettingsActivity extends Activity {
         super.onPause();
         h.removeCallbacks(refresh);
         getContentResolver().unregisterContentObserver(logWatch);
+        Update.watcher = null;
     }
 
     /** @param startedAt phần xử lý phím bắt đầu chạy khi máy đã mở được bao lâu (ms) */
@@ -431,8 +450,8 @@ public class SettingsActivity extends Activity {
         // Nút GELLY theo xe đã là về màn hình chính, không hiện hai dòng giống nhau.
         if (gelly && Config.GO_HOME.equals(current)) current = Config.DEFAULT;
         String[] actions = slot.key == null ? new String[]{null, Config.NONE}
-                : gelly ? new String[]{null, Config.CAMERA_360, Config.DEFAULT, Config.NONE}
-                : new String[]{null, Config.CAMERA_360, Config.GO_HOME, Config.DEFAULT, Config.NONE};
+                : gelly ? new String[]{null, Config.LAST_APP, Config.CAMERA_360, Config.DEFAULT, Config.NONE}
+                : new String[]{null, Config.LAST_APP, Config.CAMERA_360, Config.GO_HOME, Config.DEFAULT, Config.NONE};
         for (final String action : actions) {
             boolean selected = action == null ? current.startsWith(Config.APP_PREFIX) : action.equals(current);
             String name = action == null ? "Mở ứng dụng…"
@@ -662,6 +681,74 @@ public class SettingsActivity extends Activity {
         return all;
     }
 
+    private void showUpdate(final Dialog dialog) {
+        LinearLayout box = column();
+        updateHead = text(box, 22, TEXT);
+        updateHead.setPadding(px(18), px(4), px(18), px(8));
+        updateBody = text(box, 17, MUTED);
+        updateBody.setPadding(px(18), 0, px(18), px(18));
+        updateBody.setLineSpacing(px(3), 1);
+        updateBody.setMinLines(4); // tải xong thì thêm chữ, để sẵn chỗ
+        final boolean auto = Config.autoUpdate(this);
+        if (Update.possible()) {
+            choice(box, "Tự cập nhật", auto ? "✓" : "Đang tắt", auto, auto ? OK : MUTED, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Update.setAuto(getApplicationContext(), !auto);
+                    showUpdate(dialog);
+                }
+            });
+        }
+        LinearLayout actions = hint(!Update.possible() ? "Bản giả lập phải cài tay. Bản trên xe thì tự cập nhật."
+                : auto ? "Có mạng là tự tải về, lần máy lên sau tự cài." : "Bật lên thì có bản mới là tự tải, tự cài.");
+        updateGo = ghost(actions, "", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (Update.release != null && Update.possible()) Update.installNow(getApplicationContext());
+                else Update.check(getApplicationContext(), null);
+            }
+        });
+        showUpdateState();
+        show(dialog, "Cập nhật", scrolling(box), 660, actions);
+    }
+
+    /** Có bản mới chưa, đang làm tới đâu: hiện lên nút ở góc và trong hộp cập nhật. */
+    private void showUpdateState() {
+        Update.Release found = Update.release;
+        Update.Step step = Update.step;
+        updateBtn.setText(found == null ? "Cập nhật" : "Có bản mới");
+        updateBtn.setTextColor(found == null ? GHOST : OK);
+        if (updateHead == null) return;
+
+        String head, body = found == null ? running() : found.news, go = "Kiểm tra lại";
+        switch (step) {
+            case ASKING: head = "Đang xem có bản mới không…"; go = null; break;
+            case NEWEST: head = "Đang dùng bản mới nhất"; break;
+            case LOADING: head = "Đang tải bản mới  ·  " + Update.percent + "%"; go = null; break;
+            case INSTALLING:
+                head = "Đang cài bản mới…";
+                body = "Màn hình này tắt đi rồi tự mở lại. Trong lúc đó nút vô lăng ngưng chừng 20 giây.";
+                go = null;
+                break;
+            case UNKNOWN: head = "Chưa biết có bản mới hay không"; break;
+            default:
+                head = "Có bản mới " + (found == null ? "" : found.version);
+                if (!Update.possible()) break;
+                go = step == Update.Step.READY ? "Cài ngay" : "Cập nhật ngay";
+                body += "\n" + (step == Update.Step.READY ? "Đã tải sẵn. " : "")
+                        + "Cài thì nút vô lăng ngưng chừng 20 giây, nên bấm lúc đang đỗ.";
+        }
+        updateHead.setText(head);
+        updateBody.setText(Update.problem == null ? body : Update.problem);
+        updateGo.setText(go);
+        updateGo.setTextColor(found == null ? GHOST : OK);
+        updateGo.setVisibility(go == null ? View.GONE : View.VISIBLE);
+    }
+
+    private String running() {
+        PackageInfo me = Config.installed(this);
+        return "Đang chạy bản " + me.versionCode + ", cài lúc "
+                + new SimpleDateFormat("HH:mm 'ngày' dd/MM/yyyy", Locale.ROOT).format(new Date(me.lastUpdateTime)) + ".";
+    }
+
     /** Hộp nổi bo góc: tiêu đề, nội dung, hàng nút dưới cùng. Hộp đang mở thì thay nội dung. */
     private void show(final Dialog dialog, String title, View content, int maxWidth, LinearLayout actions) {
         Window window = dialog.getWindow();
@@ -718,7 +805,7 @@ public class SettingsActivity extends Activity {
         TextView t = new TextView(this);
         t.setText(label);
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * unit);
-        t.setTextColor(0xFFC6CEDD);
+        t.setTextColor(GHOST);
         t.setTypeface(medium());
         t.setPadding(px(18), px(10), px(18), px(10));
         t.setBackground(ripple(rounded(0, 22, 0x2EFFFFFF), 22));

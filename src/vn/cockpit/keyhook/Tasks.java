@@ -112,4 +112,18 @@ final class Tasks {
         }
         return null;
     }
+
+    /**
+     * App xem ngay trước app đang hiện, bỏ qua màn hình chính. Đang ở màn hình chính thì là app xem gần nhất.
+     *
+     * @return màn hình chính nếu không còn app nào khác, null nếu cũng đang ở màn hình chính hoặc không biết
+     */
+    Task previous(int user) {
+        Task home = null;
+        for (Task t : all) {
+            if (t.home) home = t;
+            else if (t.fullscreen && t.user == user && !t.of(all.get(0).app)) return t;
+        }
+        return showsHome() ? null : home;
+    }
 }

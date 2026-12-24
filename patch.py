@@ -3,11 +3,13 @@
 
 Đầu vào: bản AutoKeyServer đã vá cho Coon, lấy từ kho g-e-n-v/coon-hub (kiểm tra SHA-256).
 Đầu ra:  AutoKey.apk (vẫn là com.flyme.auto.keyserver), ký bằng khóa platform (keys/platform.p12).
+         phien-ban.json nằm cạnh nó: tờ khai để app trên xe biết có bản mới mà tự tải.
 
 Cần: ANDROID_HOME (build-tools, platforms), JDK, Maven.
 Cách dùng: python3 patch.py [file_ra.apk]
 """
 import hashlib
+import json
 import os
 import pathlib
 import re
@@ -26,7 +28,9 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122402
+NEW_VERSION = 2026122403
+# Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
+NEWS = "Thêm việc “Về app trước” để gán cho nút. App tự tải và tự cài bản mới."
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -42,6 +46,7 @@ MEDIA_CALLS = [("RightKeyHandler", "playNext", "V", 2),
                ("ConfirmKeyHandler", "getPlayState", "Ljava/lang/Integer;", 1)]
 SCREEN = "vn.cockpit.keyhook.SettingsActivity"
 WAKE = "vn.cockpit.keyhook.WakeReceiver"
+UPDATE = "vn.cockpit.keyhook.UpdateJob"
 # Icon của APK gốc: mipmap (0x7f0c) mục 0 và 1 (vuông, tròn), mỗi mục 5 cỡ ảnh.
 ICON_TYPE, ICON_ENTRIES = 0x0C, (0, 1)
 ICON_IMAGES = ["res/YB.webp", "res/2-.webp", "res/pY.webp", "res/Vd.webp", "res/xC.webp",
@@ -214,6 +219,8 @@ def main():
                     manifest.add_launcher_activity(SCREEN, "AutoKey", ":autokey")
                     manifest.add_receiver(WAKE, ["android.intent.action.BOOT_COMPLETED",
                                                  "android.intent.action.MY_PACKAGE_REPLACED"], ":autokey")
+                    manifest.add_job(UPDATE, ":autokey")
+                    manifest.add_permission("android.permission.INTERNET")
                     data = manifest.build()
                 elif info.filename == "resources.arsc":
                     data = arsc.repoint(data, ICON_IMAGES, ICON_FILE, ICON_TYPE, ICON_ENTRIES)
@@ -237,6 +244,11 @@ def main():
                                  check=True, capture_output=True, text=True).stdout
         if f"launchable-activity: name='{SCREEN}'" not in badging:
             sys.exit("APK ra không có màn hình AutoKey.")
+
+    apk = out.read_bytes()
+    out.with_name("phien-ban.json").write_text(json.dumps({
+        "versionCode": NEW_VERSION, "size": len(apk), "sha256": hashlib.sha256(apk).hexdigest(), "news": NEWS,
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     print(f"Xong: {out} (versionCode {NEW_VERSION})")
 

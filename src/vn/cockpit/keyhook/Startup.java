@@ -28,6 +28,8 @@ final class Startup {
     private static final long CHECK_MS = 2_000;
     /** Màn hình chính vừa lên còn đang dựng: chờ thêm chừng này, mở sớm quá là bị nó đè. */
     private static final long CALM_MS = 3_000;
+    /** Có bản mới tải sẵn thì chừng này sau mới cài: cài là phần phím tắt mất, phải mở xong app đã. */
+    private static final long UPDATE_DELAY_MS = 10_000;
     /** Mở rồi thì chừng này sau nhìn lại, màn hình chính lên trễ đè mất thì mở lại một lần. */
     private static final long LOOK_BACK_MS = 5_000;
 
@@ -47,7 +49,11 @@ final class Startup {
             @Override public void onReceive(Context c, Intent i) {
                 long before = slept;
                 slept = sleptSoFar();
-                if (slept - before >= SLEEP_MS) begin(app, "Máy thức dậy");
+                if (slept - before < SLEEP_MS) return;
+                begin(app, "Máy thức dậy");
+                MAIN.postDelayed(new Runnable() {
+                    @Override public void run() { app.sendBroadcast(new Intent(app, WakeReceiver.class)); }
+                }, UPDATE_DELAY_MS);
             }
         }, new IntentFilter(Intent.ACTION_SCREEN_ON));
         if (SystemClock.elapsedRealtime() < BOOT_MS && !done()) begin(app, "Máy lên");

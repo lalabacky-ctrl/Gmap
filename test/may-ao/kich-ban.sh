@@ -87,12 +87,21 @@ thu "Đang xem app đó mà bấm lại: về app trước" $MODE 1 80 120 $SET 
 thu "Đang xem app đó mà lỡ bấm liền hai cái: về app trước rồi đứng yên" $MODE 2 80 120 $SET "MODE bấm 1 lần → ve:$SET" "START u0"
 DANG_O="$VE_NHA $MO_CALC"
 thu "Mở app từ màn hình chính, bấm lại: về màn hình chính" $MODE 1 80 120 $NHA "MODE bấm 1 lần → man_hinh_chinh"
-DANG_O=
+gan mode 1 app_truoc
+thu "Nút gán Về app trước: bỏ qua màn hình chính nằm chen giữa" $MODE 1 80 120 $SET "MODE bấm 1 lần → ve:$SET" "START u0"
+DANG_O=$MO_CALC
+thu "Về app trước, bấm liền hai cái: về một lần rồi đứng yên" $MODE 2 80 120 $SET "MODE bấm 1 lần → ve:$SET" "ve:$CALC"
+thu "Về app trước, lát sau bấm nữa: quay lại app hồi nãy" $MODE 2 80 1300 $CALC "MODE bấm 1 lần → ve:$CALC"
+DANG_O="$MO_CALC $VE_NHA"
+thu "Về app trước lúc đang ở màn hình chính: ra app xem gần nhất" $MODE 1 80 120 $CALC "MODE bấm 1 lần → ve:$CALC"
+DANG_O=; gan mode 1 $APP_CALC
 thu "Bấm liền hai cái lúc mở app: app mở ra rồi đứng yên" $MODE 2 80 120 $CALC "MODE bấm 1 lần → app:$CALC" "→ ve:|→ man_hinh_chinh"
 gan mode giu $APP_CLOCK
 thu "MODE có gán giữ, bấm ngắn: vẫn mở Máy tính" $MODE 1 80 120 $CALC "MODE bấm 1 lần → app:$CALC" "MODE giữ"
 thu "MODE giữ: mở Đồng hồ" $MODE 1 1000 120 $CLOCK "MODE giữ → app:$CLOCK" "MODE bấm"
-gan mode giu -; gan home giu cam360
+gan mode giu app_truoc; DANG_O=$MO_CALC
+thu "MODE giữ gán Về app trước" $MODE 1 1000 120 $SET "MODE giữ → ve:$SET" "MODE bấm"
+gan mode giu -; gan home giu cam360; DANG_O=
 thu "GELLY chỉ gán giữ, bấm ngắn: về màn hình chính như xe" $GELLY 1 80 120 $NHA "GELLY bấm 1 lần → mac_dinh" $CAMERA
 thu "GELLY giữ: mở camera 360" $GELLY 1 1000 120 $SET "camera 360 mo" "GELLY bấm"
 DANG_O=$MO_CALC
