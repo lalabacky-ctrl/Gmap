@@ -71,6 +71,9 @@ final class Update {
     /** Màn hình đang mở, được gọi ở luồng chính mỗi khi có gì đổi. */
     static volatile Runnable watcher;
 
+    /** Vừa lên bản mới mà chưa báo. Chỉ đụng tới ở luồng chính. */
+    private static boolean updated;
+
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Runnable TELL = new Runnable() {
         @Override public void run() {
@@ -163,7 +166,7 @@ final class Update {
         final long since = SystemClock.elapsedRealtime();
         work(new Runnable() {
             @Override public void run() {
-                announce(c);
+                announce(c, !canInstall);
                 recall(c);
                 boolean early = SystemClock.elapsedRealtime() - since < START_MS; // có khi phải chờ tải xong mới tới lượt
                 if (canInstall && early && step == Step.READY && auto(c) && tries(c) < MAX_TRIES) {
@@ -175,21 +178,33 @@ final class Update {
         });
     }
 
-    /** Vừa tự cập nhật xong thì báo một tiếng. Lúc nãy có người đang xem màn hình này thì mở lại cho họ. */
-    private static void announce(final Context c) {
+    /**
+     * Vừa tự cập nhật xong thì báo một tiếng. Không gọi từ UpdateJob: có khi chưa cài xong hẳn, chốc nữa Android còn tắt app
+     * thêm lần nữa, mở màn hình ra cũng mất.
+     *
+     * @param reopen lúc nãy có người đang xem màn hình này thì mở lại cho họ. Máy vừa lên thì thôi
+     */
+    private static void announce(final Context c, boolean reopen) {
         SharedPreferences memo = memo(c);
         final int version = Config.version(c), wanted = memo.getInt("ban", 0);
-        final boolean watched = memo.getBoolean("dang_xem", false);
+        final boolean watched = reopen && memo.getBoolean("dang_xem", false);
         // Cài xong mà vẫn cũ hơn bản đã khai thì là khai sai: giữ sổ để đếm, kẻo lần nào máy lên cũng cài lại.
         if (wanted <= version) memo.edit().clear().commit();
         if (wanted == version) {
             MAIN.post(new Runnable() {
                 @Override public void run() {
-                    Toast.makeText(c, "AutoKey vừa lên bản " + version, Toast.LENGTH_LONG).show();
+                    updated = true;
                     if (watched) c.startActivity(new Intent(c, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    else sayUpdated(c);
                 }
             });
         }
+    }
+
+    /** Màn hình đang mở lại thì chờ nó hiện ra xong hãy gọi: gọi sớm, máy chậm, thì dòng báo hết giờ trước khi kịp hiện. */
+    static void sayUpdated(Context c) {
+        if (updated) Toast.makeText(c, "AutoKey vừa lên bản " + Config.version(c), Toast.LENGTH_LONG).show();
+        updated = false;
     }
 
     /** Đọc lại lần hỏi trước, để mở màn hình là biết ngay có bản mới hay không. */
@@ -237,7 +252,6 @@ final class Update {
                 if (step == Step.INSTALLING) return; // app sắp bị tắt, xem install()
                 boolean ok = false;
                 try {
-                    announce(c);
                     ok = ask(c) && (step != Step.FOUND || !auto(c) || load(c));
                 } finally {
                     if (done != null) done.done(ok);
@@ -351,9 +365,9 @@ final class Update {
     /**
      * Cài đè. Android chỉ nhận file cùng tên gói, cùng chữ ký và không cũ hơn bản đang chạy.
      *
-     * Cài được thì nó tắt app này, thay file, biên dịch lại mã (máy yếu thì lâu) rồi mới báo tin. Muốn phần phím sống lại
-     * sớm thì trước khi cài hẹn UpdateJob chạy ngay mà không báo xong: thấy việc đang dở bị tắt, Android tự gọi lại nó sau
-     * 10 giây, không chờ biên dịch.
+     * Cài được thì nó tắt app này, thay file, biên dịch lại mã (máy yếu thì lâu), tắt app lần nữa rồi mới báo tin. Muốn phần
+     * phím sống lại sớm thì trước khi cài hẹn UpdateJob chạy ngay mà không báo xong: thấy việc đang dở bị tắt, Android tự
+     * gọi lại nó sau 10 giây, không chờ biên dịch.
      *
      * @param watched có người đang xem màn hình này
      */

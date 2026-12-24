@@ -29,11 +29,13 @@ hen() { $ADB shell "cmd jobscheduler run -f $APP $VIEC" >/dev/null 2>&1; } # nh�
 may_len() { $ADB shell "cmd activity broadcast -a android.intent.action.BOOT_COMPLETED -n $APP/vn.cockpit.keyhook.WakeReceiver" >/dev/null; }
 cho() { $ADB shell "for i in \$(seq 1 $1); do $2 && exit 0; sleep 0.5; done; exit 1"; } # số lần xem, lệnh phải đúng
 ban() { $ADB shell dumpsys package $APP | grep -m1 -oP 'versionCode=\K[0-9]+'; }
-cham_chu() { # chạm vào chỗ trên màn hình có đúng chữ này
-  $ADB shell "uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
-    set -- \$(grep -o 'text=\"$1\"[^>]*' /data/local/tmp/ui.xml | head -1 | grep -o 'bounds=.*' | tr -c '0-9\n' ' ')
-    input tap \$(((\$1 + \$3) / 2)) \$(((\$2 + \$4) / 2))"
+cham_chu() { # chờ trên màn hình có đúng chữ này rồi chạm vào
+  $ADB shell "for i in \$(seq 1 10); do uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+      set -- \$(grep -o 'text=\"$1\"[^>]*' /data/local/tmp/ui.xml | head -1 | grep -o 'bounds=.*' | tr -c '0-9\n' ' ')
+      [ -n \"\$4\" ] && input tap \$(((\$1 + \$3) / 2)) \$(((\$2 + \$4) / 2)) && exit 0
+    done; exit 1"
 }
+dang_mo() { cho 40 "dumpsys activity activities | grep mResumedActivity | grep -q SettingsActivity"; }
 co() { $ADB shell ls $KHO | tr -d '\r' | tr '\n' ' '; }
 nhat_ky() { $ADB shell settings get global autokey_nhat_ky; }
 
@@ -67,11 +69,14 @@ bat_dau "" 0; hen; may_len; sleep 5
 [ "$(ban)" = "$CU" ] && ! grep -q apk "$D/may-chu.log"; cham "Tắt tự cập nhật: không tải, không cài" $? "bản $(ban), $(cat "$D/may-chu.log")"
 
 bat_dau "" 0
-$ADB shell "am start -W -n $APP/vn.cockpit.keyhook.SettingsActivity >/dev/null; sleep 2"
-cham_chu "Cập nhật"; sleep 2; cham_chu "Cập nhật ngay"
-cho 60 "dumpsys package $APP | grep -q versionCode=$MOI"
-cho 60 "dumpsys activity activities | grep mResumedActivity | grep -q SettingsActivity"
-cham "Đang tắt tự cập nhật mà bấm cập nhật: cài xong tự mở lại màn hình" $? "bản $(ban)"
+$ADB shell "setprop pm.dexopt.install speed-profile; am start -W -n $APP/vn.cockpit.keyhook.SettingsActivity >/dev/null"
+cham_chu "Cập nhật" && cham_chu "Cập nhật ngay" && cho 60 "dumpsys package $APP | grep -q versionCode=$MOI"
+cham "Đang tắt tự cập nhật mà bấm cập nhật: cài liền" $? "bản $(ban)"
+cho 60 "[ -n \"\$(pidof $APP)\" ]"; cham "Còn đang biên dịch, phần phím đã chạy lại" $? "phần phím chưa chạy"
+# Biên dịch xong Android tắt app lần nữa: sau lần đó màn hình mới được mở lại.
+cho 200 "[ -z \"\$(pidof dex2oat)\" ]"; sleep 2; dang_mo && sleep 3 && dang_mo && [ "$(ban)" = "$MOI" ]
+cham "Cài xong hẳn thì tự mở lại màn hình, phần phím vẫn chạy" $? "bản $(ban)"
+$ADB shell setprop pm.dexopt.install extract
 
 dua la; bat_dau "" 1; hen; cho 40 "[ -f $KHO/$MOI.apk ]"
 phim=$($ADB shell pidof $APP); may_len

@@ -342,6 +342,12 @@ public class SettingsActivity extends Activity {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean focused) { // màn hình đã hiện ra xong
+        super.onWindowFocusChanged(focused);
+        if (focused) Update.sayUpdated(getApplicationContext());
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         h.removeCallbacks(refresh);
@@ -725,7 +731,7 @@ public class SettingsActivity extends Activity {
             case LOADING: head = "Đang tải bản mới  ·  " + Update.percent + "%"; go = null; break;
             case INSTALLING:
                 head = "Đang cài bản mới…";
-                body = "Màn hình này tắt đi rồi tự mở lại. Trong lúc đó nút vô lăng ngưng chừng 20 giây.";
+                body = "Nút vô lăng ngưng chừng 20 giây. Màn hình này tắt đi, cài xong tự mở lại, máy chậm thì chừng một phút.";
                 go = null;
                 break;
             case UNKNOWN: head = "Chưa biết có bản mới hay không"; break;
