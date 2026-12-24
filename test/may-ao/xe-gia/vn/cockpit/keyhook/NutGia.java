@@ -33,16 +33,16 @@ public final class NutGia extends View {
     private static final String HINT = "Bản giả lập  ·  bấm như nút thật trên vô lăng";
 
     // Kích thước theo đơn vị thiết kế, màn hình ngang 1280 x 720.
-    private static final float WIDTH = 500, HEIGHT = 86, TOP = 12, BOTTOM = 56, STATUS_Y = 74;
+    private static final float WIDTH = 420, HEIGHT = 86, TOP = 12, BOTTOM = 56, STATUS_Y = 74;
     private static final float SMALL_WIDTH = 102, SMALL_HEIGHT = 40;
-    private static final float MINUS_X = 473, TOUCH_SLOP = 8;
+    private static final float MINUS_X = 401, TOUCH_SLOP = 8;
 
     private enum Key {
-        GELLY(0x41030e00, WheelView.GELLY_COLOR, 38, 142),
-        MODE(0x41031000, WheelView.MODE_COLOR, 150, 254),
-        PREVIOUS(0x41020400, 0xFFFFFFFF, 282, 332),
-        PLAY(0x41020800, 0xFFFFFFFF, 338, 388),
-        NEXT(0x41020200, 0xFFFFFFFF, 394, 444);
+        GELLY(0x41030e00, WheelView.GELLY_COLOR, 36, 126),
+        MODE(0x41031000, WheelView.MODE_COLOR, 132, 222),
+        PREVIOUS(0x41020400, 0xFFFFFFFF, 242, 286),
+        PLAY(0x41020800, 0xFFFFFFFF, 290, 334),
+        NEXT(0x41020200, 0xFFFFFFFF, 338, 382);
 
         final int property, color;
         final float left, right;
@@ -108,9 +108,9 @@ public final class NutGia extends View {
                 PixelFormat.TRANSLUCENT);
         place.setTitle("AutoKey nut gia");
         place.gravity = Gravity.TOP | Gravity.LEFT;
-        // Giữa cạnh dưới: ở màn hình AutoKey thì vừa lọt giữa vô lăng và dòng hướng dẫn.
-        place.x = (screen.widthPixels - place.width) / 2;
-        place.y = screen.heightPixels - place.height - px(40);
+        // Góc dưới bên trái: ở màn hình AutoKey thì chỗ đó trống, không che ô nào hay hộp chọn nào.
+        place.x = px(32);
+        place.y = screen.heightPixels - place.height - px(37);
 
         app.getContentResolver().registerContentObserver(Config.logUri(), false, new ContentObserver(new Handler()) {
             @Override public void onChange(boolean self) { showResult(); }
@@ -224,13 +224,14 @@ public final class NutGia extends View {
         }
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(LINE);
-        canvas.drawRect(267.5f, TOP + 8, 268.5f, BOTTOM - 8, paint);
+        canvas.drawRect(231.5f, TOP + 8, 232.5f, BOTTOM - 8, paint);
         paint.setColor(MUTED);
         canvas.drawRect(MINUS_X - 7, middle - 1, MINUS_X + 7, middle + 1, paint);
         text.setTextSize(13);
         text.setLetterSpacing(0);
-        text(canvas, TextUtils.ellipsize(status, text, WIDTH - 38 - 16, TextUtils.TruncateAt.END).toString(),
-                38, STATUS_Y - 4, 13, status.equals(HINT) ? MUTED : TEXT, Paint.Align.LEFT, 0);
+        float left = Key.GELLY.left;
+        text(canvas, TextUtils.ellipsize(status, text, WIDTH - left - 16, TextUtils.TruncateAt.END).toString(),
+                left, STATUS_Y - 4, 13, status.equals(HINT) ? MUTED : TEXT, Paint.Align.LEFT, 0);
     }
 
     private void box(Canvas canvas, float left, float top, float right, float bottom, float radius,

@@ -18,8 +18,9 @@ gan() { # nút, số lần, việc (- là bỏ gán)
   else $ADB shell "settings put global autokey_$1_$2 '$3'"; fi
 }
 
+# Bấm nút khi đang ở app Cài đặt. Muốn thử lúc đang ở app khác thì đặt lệnh mở nó vào DANG_O.
 thu() { # tên, nút, số lần bấm, giữ (ms), nghỉ giữa hai lần (ms), app phải hiện, chuỗi phải có trong log, chuỗi không được có
-  $ADB shell "cmd activity start-activity -W -a android.settings.SETTINGS >/dev/null 2>&1; sleep 1; logcat -c
+  $ADB shell "cmd activity start-activity -W -a android.settings.SETTINGS >/dev/null 2>&1; $DANG_O sleep 1; logcat -c
     cmd activity broadcast -a test.fakecar.KEY --ei prop $2 --ei clicks $3 --ei hold $4 --ei gap $5 >/dev/null; sleep $CHO"
   local dang_o log loi=""
   dang_o=$($ADB shell dumpsys activity activities | grep -m1 mResumedActivity)
@@ -59,9 +60,13 @@ nap_san() { # tên, gói, app phải được nạp sẵn phía sau không (co /
 
 DOI_NGUON="onRelease短按逻辑"    # việc gốc của MODE: đổi nguồn âm
 CAMERA="controlAVM"
-SET=com.android.settings; NHA=com.android.launcher3
+SET=com.android.settings; NHA=com.android.launcher3; CALC=com.android.calculator2; CLOCK=com.android.deskclock
+MO_CALC="cmd activity start-activity -W -n $CALC/.Calculator >/dev/null 2>&1;"
+VE_NHA="cmd activity start-activity -W -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1;"
+DANG_O=
 
-for k in mode home; do for n in 1 2 3; do gan $k $n -; done; done
+for k in mode home; do for n in 1 2 3 giu; do gan $k $n -; done; done
+$ADB shell settings delete global autokey_khoi_dong >/dev/null
 thu "GELLY chưa gán, bấm 1 lần: về màn hình chính như xe" $GELLY 1 80 120 $NHA "GELLY nhấn — để xe xử lý"
 thu "MODE chưa gán, bấm 1 lần: đổi nguồn âm như xe" $MODE 1 80 120 $SET "$DOI_NGUON"
 gan mode 2 cam360
@@ -77,6 +82,24 @@ thu "GELLY bấm 1 lần: về màn hình chính" $GELLY 1 80 120 $NHA "GELLY b�
 gan mode 1 $APP_CALC; gan mode 2 -
 thu "MODE chỉ gán 1 lần = Máy tính: mở ngay" $MODE 1 80 120 com.android.calculator2 "MODE bấm 1 lần"
 thu "App hiện ra liền, không chạy hiệu ứng chuyển cảnh" $MODE 1 80 120 com.android.calculator2 "START u0 .*flg=0x10210000 cmp=com.android.calculator2"
+DANG_O=$MO_CALC
+thu "Đang xem app đó mà bấm lại: về app trước" $MODE 1 80 120 $SET "MODE bấm 1 lần → ve:$SET"
+thu "Đang xem app đó mà lỡ bấm liền hai cái: về app trước rồi đứng yên" $MODE 2 80 120 $SET "MODE bấm 1 lần → ve:$SET" "START u0"
+DANG_O="$VE_NHA $MO_CALC"
+thu "Mở app từ màn hình chính, bấm lại: về màn hình chính" $MODE 1 80 120 $NHA "MODE bấm 1 lần → man_hinh_chinh"
+DANG_O=
+thu "Bấm liền hai cái lúc mở app: app mở ra rồi đứng yên" $MODE 2 80 120 $CALC "MODE bấm 1 lần → app:$CALC" "→ ve:|→ man_hinh_chinh"
+gan mode giu $APP_CLOCK
+thu "MODE có gán giữ, bấm ngắn: vẫn mở Máy tính" $MODE 1 80 120 $CALC "MODE bấm 1 lần → app:$CALC" "MODE giữ"
+thu "MODE giữ: mở Đồng hồ" $MODE 1 1000 120 $CLOCK "MODE giữ → app:$CLOCK" "MODE bấm"
+gan mode giu -; gan home giu cam360
+thu "GELLY chỉ gán giữ, bấm ngắn: về màn hình chính như xe" $GELLY 1 80 120 $NHA "GELLY bấm 1 lần → mac_dinh" $CAMERA
+thu "GELLY giữ: mở camera 360" $GELLY 1 1000 120 $SET "camera 360 mo" "GELLY bấm"
+DANG_O=$MO_CALC
+thu "Camera 360 đang phủ lên app, bấm nút của app: app vẫn ở đó" $MODE 1 80 120 $CALC "MODE bấm 1 lần → app:$CALC" "→ ve:"
+DANG_O=
+thu "GELLY giữ lần nữa: tắt camera 360" $GELLY 1 1000 120 $SET "camera 360 tat"
+gan home giu -
 gan mode 1 app:khong.co/khong.co.App
 thu "MODE gán app đã gỡ: không mở gì, không sập" $MODE 1 80 120 $SET "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
 gan mode 1 app:${ICON}1; doi_icon 2 1
@@ -94,5 +117,8 @@ nap_san "Máy vừa lên, chưa bấm gì: app đã gán được nạp sẵn ph
 $ADB shell am force-stop com.android.deskclock; may_len
 nap_san "App bị buộc dừng: không tự nạp" com.android.deskclock khong
 gan mode 1 -
+$ADB shell "settings put global autokey_khoi_dong '$APP_CLOCK'"; may_len
+nap_san "Phần phím chạy lại giữa chừng: không tự mở app của lúc máy lên" $CLOCK khong
+$ADB shell settings delete global autokey_khoi_dong >/dev/null
 
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong tình huống hỏng."; exit 1; }

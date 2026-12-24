@@ -1,6 +1,7 @@
 package vn.cockpit.keyhook;
 
 import android.app.ActivityManager;
+import android.app.ActivityOptions;
 import android.app.Application;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
@@ -43,6 +44,8 @@ public final class KeyHook {
     private static final String PERMISSION = "android.permission.INTERACT_ACROSS_USERS_FULL";
     private static final int PRESS = 1;
     private static final int RELEASE = 2;
+    /** Vừa bấm xong một cái. Có đời xe báo số này thay cho "nhả". */
+    private static final int CLICK = 3;
     /** Đang mở app thì chừng này sau mới ghi nhật ký: ghi ngay là tranh máy với app, app hiện chậm hơn hẳn. */
     private static final long LOG_DELAY_MS = 1000;
     /** Nhiều dòng chờ quá thì ghi luôn. */
@@ -51,6 +54,8 @@ public final class KeyHook {
     private static final long WATCHED_MS = 8_000;
     /** Máy vừa lên còn bận: chờ chừng này rồi mới nạp sẵn các app đã gán. */
     private static final long PRELOAD_DELAY_MS = 20_000;
+    /** App vừa được gọi lên thì chừng này sau mới coi là đã hiện. App chưa mở sẵn thì lâu hơn. */
+    private static final long SETTLE_MS = 1000, SETTLE_COLD_MS = 3000;
 
     /** App đang chạy phần phím, null ở tiến trình của màn hình cài đặt. */
     static volatile Context keyApp;
@@ -58,6 +63,11 @@ public final class KeyHook {
     private static long startedAt;
     /** Trước lúc này là màn hình AutoKey đang mở: ghi nhật ký ngay để nút trên hình vô lăng nháy theo tay bấm. */
     private static volatile long watchedUntil;
+
+    /** App của lần bấm vừa rồi, app đã quay về (null là đã mở chính nó), và lúc nào thì coi như hiện xong. */
+    private static String lastApp;
+    private static Tasks.Task lastBack;
+    private static long settledAt;
 
     private static final Map<String, ClickCounter> COUNTERS = new HashMap<>();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -132,6 +142,11 @@ public final class KeyHook {
         } catch (Throwable t) {
             Log.w(TAG, "không đăng ký được bộ nhận lệnh", t);
         }
+        try {
+            Startup.watch(context);
+        } catch (Throwable t) {
+            Log.w(TAG, "không theo dõi được lúc máy lên", t);
+        }
         MAIN.postDelayed(new Runnable() {
             @Override public void run() {
                 try {
@@ -146,7 +161,7 @@ public final class KeyHook {
     }
 
     /** Máy đã khởi động xong chưa. Xe gọi phần phím dậy từ khá sớm. */
-    private static boolean booted() throws ReflectiveOperationException {
+    static boolean booted() throws ReflectiveOperationException {
         return "1".equals(Class.forName("android.os.SystemProperties").getMethod("get", String.class)
                 .invoke(null, "sys.boot_completed"));
     }
@@ -163,7 +178,10 @@ public final class KeyHook {
             note(app, Config.keyName(key)
                     + (state == PRESS ? " nhấn" : state == RELEASE ? " nhả" : " (" + state + ")")
                     + (claimed ? "" : " — để xe xử lý"), null, SystemClock.elapsedRealtime() > watchedUntil);
-            if (!claimed) return false;
+            if (!claimed) {
+                if (Config.HOME.equals(key)) Startup.cancel(); // xe về màn hình chính
+                return false;
+            }
             MAIN.post(new Runnable() {
                 @Override public void run() {
                     try {
@@ -186,10 +204,11 @@ public final class KeyHook {
      * @param action việc sắp làm, hoặc null
      */
     static void note(Context app, String line, String action) {
-        note(app, line, action, action != null && action.startsWith(Config.APP_PREFIX));
+        note(app, line, action, action != null
+                && (action.startsWith(Config.APP_PREFIX) || action.startsWith(Config.BACK_PREFIX)));
     }
 
-    /** @param later app sắp mở: gom dòng này lại, chờ app hiện ra rồi mới ghi */
+    /** @param later app sắp hiện: gom dòng này lại, chờ nó hiện ra rồi mới ghi */
     private static void note(final Context app, String line, String action, boolean later) {
         Log.i(TAG, action == null ? line : line + " → " + action);
         synchronized (NOTES) {
@@ -233,8 +252,8 @@ public final class KeyHook {
 
     private static void onKey(Context app, String key, int state) {
         ClickCounter counter = counter(app, key);
-        if (state == PRESS) counter.press(Config.maxClicks(app, key));
-        else if (state == RELEASE) counter.release(Config.window(app));
+        if (state == PRESS) counter.press(Config.maxClicks(app, key), Config.holds(app, key));
+        else if (state == RELEASE || state == CLICK) counter.release(Config.window(app));
     }
 
     private static ClickCounter counter(final Context app, final String key) {
@@ -242,18 +261,11 @@ public final class KeyHook {
         if (c == null) {
             c = new ClickCounter(TIMER, new ClickCounter.Listener() {
                 @Override public void onClicks(int count, boolean longHold) {
-                    try {
-                        String action = Config.get(app, key, count);
-                        // Xe: giữ lâu MODE thì không đổi nguồn âm. GELLY thì về màn hình chính như thường.
-                        boolean skip = longHold && Config.DEFAULT.equals(action) && Config.MODE.equals(key);
-                        note(app, Config.keyName(key) + (longHold ? " giữ lâu" : " bấm " + count + " lần")
-                                + (skip ? " → không làm gì (như xe)" : ""), skip ? null : action);
-                        if (!skip) run(app, key, action);
-                    } catch (InvocationTargetException e) {
-                        note(app, "lỗi: " + e.getCause(), null);
-                    } catch (Throwable t) {
-                        note(app, "lỗi: " + t, null);
-                    }
+                    act(app, key, count, longHold);
+                }
+
+                @Override public void onHold() {
+                    act(app, key, Config.HOLD, false);
                 }
             });
             COUNTERS.put(key, c);
@@ -261,16 +273,76 @@ public final class KeyHook {
         return c;
     }
 
-    private static void run(Context app, String key, String action) throws Exception {
-        if (Config.DEFAULT.equals(action)) {
-            replayDefault(app, key);
-        } else if (Config.GO_HOME.equals(action)) {
-            replayDefault(app, Config.HOME);
-        } else if (Config.CAMERA_360.equals(action)) {
-            AVMManager.INSTANCE.controlAVM();
-        } else if (action.startsWith(Config.APP_PREFIX)) {
-            launch(app, action);
+    /** Làm việc đã gán cho ô này, ghi nhật ký đúng việc đã làm. */
+    private static void act(Context app, String key, int slot, boolean longHold) {
+        String line = Config.keyName(key)
+                + (slot == Config.HOLD ? " giữ" : longHold ? " giữ lâu" : " bấm " + slot + " lần");
+        try {
+            String action = Config.get(app, key, slot);
+            if (action.startsWith(Config.APP_PREFIX)) {
+                pressApp(app, line, action);
+                return;
+            }
+            lastApp = null;
+            // Xe: giữ lâu MODE thì không đổi nguồn âm. GELLY thì về màn hình chính như thường.
+            if (longHold && Config.DEFAULT.equals(action) && Config.MODE.equals(key)) {
+                note(app, line + " → không làm gì (như xe)", null);
+                return;
+            }
+            note(app, line, action);
+            if (Config.DEFAULT.equals(action)) replayDefault(app, key);
+            else if (Config.GO_HOME.equals(action)) replayDefault(app, Config.HOME);
+            else if (Config.CAMERA_360.equals(action)) AVMManager.INSTANCE.controlAVM();
+        } catch (InvocationTargetException e) {
+            note(app, "lỗi: " + e.getCause(), null);
+        } catch (Throwable t) {
+            note(app, "lỗi: " + t, null);
         }
+    }
+
+    /** Mở app đã gán. Nó đang hiện sẵn thì quay về app nằm ngay dưới nó. */
+    private static void pressApp(Context app, String line, String action) throws Exception {
+        if (!canStartApp()) {
+            note(app, line + " → đang lùi xe, không mở app", null);
+            return;
+        }
+        Startup.cancel();
+        int user = currentUser(); // hỏi một lần rồi dùng lại: mỗi lần hỏi là app mở chậm đi một chút
+        ComponentName name = component(app, action, user);
+        if (name == null) {
+            note(app, line, action);
+            return;
+        }
+        Tasks.Task back = back(name.getPackageName(), user);
+        if (back == null) {
+            note(app, line, action);
+            open(app, name, user);
+        } else if (back.home) {
+            note(app, line, Config.GO_HOME);
+            replayDefault(app, Config.HOME);
+        } else {
+            note(app, line, Config.BACK_PREFIX + back.app);
+            app.getSystemService(ActivityManager.class).moveTaskToFront(back.id, 0,
+                    ActivityOptions.makeCustomAnimation(app, 0, 0).toBundle());
+        }
+    }
+
+    /**
+     * App để quay về, null là cứ mở app này.
+     *
+     * App hiện chậm hay lỡ tay thì người ta bấm thêm cái nữa: khi đó làm lại đúng việc vừa làm, kẻo nó bật qua bật lại.
+     */
+    private static Tasks.Task back(String packageName, int user) {
+        long now = SystemClock.uptimeMillis();
+        if (!packageName.equals(lastApp) || now >= settledAt) {
+            Tasks tasks = Tasks.now();
+            lastBack = tasks.under(packageName, user);
+            // Camera 360 đang phủ lên thì người lái không thấy app nằm dưới: bấm là muốn thấy nó.
+            if (lastBack != null && cameraShown()) lastBack = null;
+            lastApp = packageName;
+            settledAt = now + (tasks.has(packageName) ? SETTLE_MS : SETTLE_COLD_MS);
+        }
+        return lastBack;
     }
 
     /** Chạy lại đúng việc mặc định của nút bằng mã gốc của AutoKeyServer. */
@@ -280,16 +352,19 @@ public final class KeyHook {
             handler.onDisposeDefault(context, PRESS);
             handler.onDisposeDefault(context, RELEASE); // nhả ngay = bấm ngắn
         } else {
+            Startup.cancel();
             new HomeKeyHandler().onDisposeDefault(context, PRESS);
         }
     }
 
-    private static void launch(Context context, String action) throws Exception {
-        if (!canStartApp()) return;
-        ActivityInfo entry = Config.entry(asCurrentUser(context).getPackageManager(), action);
-        ComponentName name = entry != null ? new ComponentName(entry.packageName, entry.name)
+    /** Màn hình cần mở của app đã gán, null nếu gán sai. */
+    static ComponentName component(Context context, String action, int user) {
+        ActivityInfo entry = Config.entry(asUser(context, user).getPackageManager(), action);
+        return entry != null ? new ComponentName(entry.packageName, entry.name)
                 : ComponentName.unflattenFromString(action.substring(Config.APP_PREFIX.length()));
-        if (name == null) return;
+    }
+
+    static void open(Context context, ComponentName name, int user) throws ReflectiveOperationException {
         Intent i = Config.launcher();
         i.setComponent(name);
         // Không hiệu ứng: chuyển từ app này sang app khác, Android trượt mất hơn nửa giây mới hiện trọn.
@@ -297,38 +372,59 @@ public final class KeyHook {
                 | Intent.FLAG_ACTIVITY_NO_ANIMATION);
         try {
             Context.class.getMethod("startActivityAsUser", Intent.class, UserHandle.class)
-                    .invoke(context, i, currentUser());
+                    .invoke(context, i, handle(user));
         } catch (NoSuchMethodException e) {
             context.startActivity(i);
         }
     }
 
-    /** Người dùng đang ngồi trước màn hình: đầu máy ô tô có thể khác người dùng 0. */
-    private static UserHandle currentUser() throws ReflectiveOperationException {
-        int id = (Integer) ActivityManager.class.getMethod("getCurrentUser").invoke(null);
-        return UserHandle.getUserHandleForUid(id * 100000);
+    /** Số hiệu người dùng đang ngồi trước màn hình: đầu máy ô tô có thể khác người dùng 0. */
+    static int currentUser() throws ReflectiveOperationException {
+        return (Integer) ActivityManager.class.getMethod("getCurrentUser").invoke(null);
     }
 
-    /** Để hỏi về app theo người dùng đang ngồi trước màn hình: mỗi người cài app và đổi icon riêng. */
+    static UserHandle handle(int user) {
+        return UserHandle.getUserHandleForUid(user * 100000);
+    }
+
     private static Context asCurrentUser(Context app) {
         try {
-            UserHandle user = currentUser();
-            if (user.equals(Process.myUserHandle())) return app;
-            return (Context) Context.class.getMethod("createPackageContextAsUser", String.class, int.class, UserHandle.class)
-                    .invoke(app, app.getPackageName(), 0, user);
+            return asUser(app, currentUser());
         } catch (Exception e) {
-            Log.w(TAG, "không hỏi được theo người dùng đang ngồi trước màn hình", e);
+            Log.w(TAG, "không biết ai đang ngồi trước màn hình", e);
+            return app;
+        }
+    }
+
+    /** Để hỏi về app theo người dùng này: mỗi người cài app và đổi icon riêng. */
+    private static Context asUser(Context app, int user) {
+        if (handle(user).equals(Process.myUserHandle())) return app;
+        try {
+            return (Context) Context.class.getMethod("createPackageContextAsUser", String.class, int.class, UserHandle.class)
+                    .invoke(app, app.getPackageName(), 0, handle(user));
+        } catch (Exception e) {
+            Log.w(TAG, "không hỏi được về app theo người dùng " + user, e);
             return app;
         }
     }
 
     /** Giống xe: đang số lùi mà camera 360 toàn màn hình thì không mở gì đè lên. */
-    private static boolean canStartApp() {
+    static boolean canStartApp() {
         try {
             return BinderUtil.Companion.enableStartAPP();
         } catch (Throwable t) {
             Log.w(TAG, "không hỏi được trạng thái số lùi", t);
             return true;
+        }
+    }
+
+    /** Camera 360 đang phủ kín màn hình không. Tùy đời xe mà trạng thái nằm ở một trong hai chỗ. */
+    static boolean cameraShown() {
+        try {
+            return AVMManager.INSTANCE.isInAvmFullScreen() || AVMManager.INSTANCE.getAvmStatusSDK() == 1;
+        } catch (Throwable t) {
+            Log.w(TAG, "không hỏi được trạng thái camera 360", t);
+            return false;
         }
     }
 

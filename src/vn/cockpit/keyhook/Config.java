@@ -19,7 +19,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Cài đặt: mỗi nút vô lăng bấm 1 / 2 / 3 lần thì làm gì.
+ * Cài đặt: mỗi nút vô lăng bấm 1 / 2 / 3 lần hoặc giữ thì làm gì, lúc máy lên thì mở app nào.
  *
  * Lưu trong Settings.Global vì màn hình cài đặt chạy ở tiến trình khác (có thể khác người dùng)
  * với phần xử lý phím, mà Settings.Global thì chung cho cả máy.
@@ -32,6 +32,9 @@ final class Config {
     static final String NEXT = "next", PREVIOUS = "previous", PLAY = "play";
     static final String[] KEYS = {MODE, HOME, NEXT, PREVIOUS, PLAY};
     static final int MAX_CLICKS = 3;
+    /** Ô "giữ nút", đứng chung hàng với các ô bấm 1, 2, 3 lần. */
+    static final int HOLD = 0;
+    static final int[] SLOTS = {1, 2, MAX_CLICKS, HOLD};
 
     static final String DEFAULT = "mac_dinh";
     static final String NONE = "khong";
@@ -40,6 +43,8 @@ final class Config {
     static final String APP_PREFIX = "app:";
     /** Trong nhật ký: app nhận lệnh của nút nhạc. */
     static final String PLAYER_PREFIX = "phat:";
+    /** Trong nhật ký: bấm lại nên quay về app này. */
+    static final String BACK_PREFIX = "ve:";
 
     /** Nhịp bấm: chờ lần bấm kế tiếp bao lâu (ms) và tên gọi. */
     static final int[] WINDOWS = {200, 300, 400, 500, 700};
@@ -47,6 +52,7 @@ final class Config {
     /** Android cũng chờ chừng này khi đếm số lần bấm phím cứng. */
     private static final int DEFAULT_WINDOW = 300;
     private static final String WINDOW = "autokey_thoi_gian_cho";
+    private static final String START_APP = "autokey_khoi_dong";
     private static final String LOG = "autokey_nhat_ky";
     private static final int LOG_LINES = 40;
     private static final String STARTED = "Bắt đầu chạy";
@@ -84,14 +90,14 @@ final class Config {
     }
 
     private static String name(String key, int clicks) {
-        return "autokey_" + key + "_" + clicks;
+        return "autokey_" + key + "_" + (clicks == HOLD ? "giu" : clicks);
     }
 
     /**
      * Có giành nút này không. Chưa gán gì thì không, để xe xử lý y như bình thường.
      */
     static boolean claims(Context c, String key) {
-        return !(DEFAULT.equals(get(c, key, 1)) && maxClicks(c, key) == 1);
+        return !DEFAULT.equals(get(c, key, 1)) || maxClicks(c, key) > 1 || holds(c, key);
     }
 
     /** Số lần bấm lớn nhất có gán việc. */
@@ -100,6 +106,21 @@ final class Config {
             if (!NONE.equals(get(c, key, n))) return n;
         }
         return 1;
+    }
+
+    /** Có gán việc cho "giữ nút" không. */
+    static boolean holds(Context c, String key) {
+        return !NONE.equals(get(c, key, HOLD));
+    }
+
+    /** App tự mở lúc máy lên, hoặc NONE. */
+    static String startApp(Context c) {
+        String v = Settings.Global.getString(c.getContentResolver(), START_APP);
+        return v == null ? NONE : v;
+    }
+
+    static void setStartApp(Context c, String action) {
+        Settings.Global.putString(c.getContentResolver(), START_APP, action);
     }
 
     static int window(Context c) {
@@ -116,10 +137,10 @@ final class Config {
         return WINDOW_NAMES[i];
     }
 
-    /** Các app đã gán, mỗi app một lần. */
+    /** Các app đã gán cho nút, mỗi app một lần. */
     static Set<String> apps(Context c) {
         Set<String> apps = new LinkedHashSet<>();
-        for (int n = 1; n <= MAX_CLICKS; n++) {
+        for (int n : SLOTS) {
             for (String key : new String[]{HOME, MODE}) {
                 String action = get(c, key, n);
                 if (action.startsWith(APP_PREFIX)) apps.add(action);
@@ -215,15 +236,17 @@ final class Config {
             ComponentName saved = ComponentName.unflattenFromString(action.substring(APP_PREFIX.length()));
             if (saved != null) return "App đã gỡ (" + saved.getPackageName() + ")";
         }
-        if (action.startsWith(PLAYER_PREFIX)) {
-            String name = action.substring(PLAYER_PREFIX.length());
-            PackageManager pm = c.getPackageManager();
-            try {
-                return pm.getApplicationInfo(name, 0).loadLabel(pm).toString();
-            } catch (PackageManager.NameNotFoundException e) {
-                return name;
-            }
-        }
+        if (action.startsWith(BACK_PREFIX)) return "Về " + appName(c, action.substring(BACK_PREFIX.length()));
+        if (action.startsWith(PLAYER_PREFIX)) return appName(c, action.substring(PLAYER_PREFIX.length()));
         return action;
+    }
+
+    private static String appName(Context c, String packageName) {
+        PackageManager pm = c.getPackageManager();
+        try {
+            return pm.getApplicationInfo(packageName, ANY_APP).loadLabel(pm).toString();
+        } catch (PackageManager.NameNotFoundException e) {
+            return packageName;
+        }
     }
 }

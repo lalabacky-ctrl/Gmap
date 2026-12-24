@@ -6,4 +6,12 @@ public final class AVMManager {
 
     public void controlAVM() {
     }
+
+    public boolean isInAvmFullScreen() {
+        return false;
+    }
+
+    public int getAvmStatusSDK() {
+        return 0;
+    }
 }

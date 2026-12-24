@@ -1,7 +1,9 @@
 # AutoKey
 
-Gán **nút vô lăng** trên đầu máy ECARX/Geely (IHU689G): bấm 1, 2 hoặc 3 lần để mở một ứng dụng,
+Gán **nút vô lăng** trên đầu máy ECARX/Geely (IHU689G): bấm 1, 2, 3 lần hoặc giữ để mở một ứng dụng,
 mở/tắt camera 360, về màn hình chính, hoặc không làm gì. Dùng được hai nút **MODE** và **GELLY**.
+
+Đang xem app đó mà bấm lại thì quay về app trước. Chọn được một app tự mở lúc máy lên.
 
 Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳng app đang phát như YouTube, Spotify.
 
@@ -18,6 +20,7 @@ Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳn
   phần xử lý phím.
 - Tự chạy ngầm lúc máy vừa lên và lúc vừa cài đè xong, không phải mở app.
 - Mở app nhanh: bỏ hiệu ứng chuyển cảnh, và nạp sẵn các app đã gán ở phía sau (xem [Mở app nhanh](#mở-app-nhanh)).
+- Tự mở một app đã chọn mỗi lần máy lên (xem [Lúc máy lên](#lúc-máy-lên)).
 
 Nút chưa gán gì thì xe xử lý y như cũ. Các nút khác (âm lượng, nghe gọi, giọng nói) không bị đụng tới,
 code giống hệt AutoKeyServer theo xe `26020313`.
@@ -36,6 +39,29 @@ Giữ bài kế / bài trước thì tua, nếu app có tua. YouTube không có 
 Muốn biết lệnh vào đâu, mở **Nhật ký** trong AutoKey: `Nút bài kế → YouTube ReVanced`,
 hoặc `Nút bài kế → để xe xử lý (lý do)`.
 
+## Bấm lại để về app trước
+
+Ví dụ MODE gán YouTube: đang xem bản đồ, bấm MODE ra YouTube, bấm MODE lần nữa là về lại bản đồ. YouTube mở từ màn
+hình chính thì bấm lại là về màn hình chính. Bấm 2, 3 lần hay giữ nút cũng vậy, miễn nút đó gán một app.
+
+- App vừa mở thì chờ 1 giây (app chưa chạy sẵn: 3 giây) rồi mới bấm lại được. Nhờ vậy lỡ tay bấm liền hai cái, hay thấy
+  app lên chậm mà bấm thêm, thì nó không bật ngược lại.
+- App đang thu nhỏ trên góc, đang chia đôi màn hình, hoặc bị camera 360 phủ lên thì bấm là mở app đó ra, không quay về.
+
+## Giữ nút
+
+Ô **Giữ** là việc làm thêm khi giữ nút 0,7 giây, làm ngay lúc còn đang giữ. Nút nào có gán ô này thì **bấm 1 lần** phải
+chờ nhả tay ra mới làm, vì lúc vừa nhấn xuống chưa biết là bấm hay giữ. Để trống thì bấm 1 lần vẫn ăn ngay như cũ.
+
+## Lúc máy lên
+
+Ô **Lúc máy lên** dưới vô lăng chọn một app tự mở, ví dụ bản đồ. Màn hình chính hiện vài giây thì app mở ra.
+
+- Xe đỗ một lúc, đầu máy ngủ rồi thức dậy (ngủ từ 1 phút trở lên) thì cũng mở. Chỉ tắt rồi bật màn hình thì không.
+  Máy ảo không ngủ được, nên riêng chỗ này mới kiểm tra bằng test trên máy tính.
+- Đang số lùi hoặc đang xem camera 360 thì chờ xong mới mở. Bấm nút mở app khác trước thì thôi, không giành màn hình.
+- Mỗi lần máy lên chỉ mở một lần. Vừa chọn app xong thì lần máy lên sau mới có tác dụng.
+
 ## Mở app nhanh
 
 - Nút chỉ gán **bấm 1 lần**: app mở ngay lúc ngón tay vừa nhấn xuống.
@@ -49,7 +75,7 @@ hoặc `Nút bài kế → để xe xử lý (lý do)`.
 
 ## Cài
 
-1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2026122401`, dưới 6 MB), chép vào USB.
+1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2026122402`, dưới 6 MB), chép vào USB.
 2. Cài `AutoKey.apk` đè lên AutoKeyServer (trình quản lý file, hoặc `adb install -r AutoKey.apk`).
    Đừng gỡ bản cũ trước. Phần xử lý phím tự chạy lại, không cần khởi động lại đầu máy.
 3. Bấm **Mở** ngay trên màn hình cài xong, hoặc mở icon **AutoKey**. Góc trên bên trái phải là **● Đang chạy từ …**.
@@ -87,7 +113,8 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
   phải thử lại **tất cả** nút vô lăng (âm lượng, chuyển bài, nghe gọi, giọng nói). Có nút lỗi thì gỡ ra.
 - Nếu đang dùng **Coon**, Coon sẽ không nhận được MODE / GELLY nữa.
 - Nếu Coon cài một bản AutoKeyServer mới hơn, nó ghi đè bản này và AutoKey mất.
-- Giữ lâu (từ 1,2 giây) tính như bấm 1 lần. Riêng khi 1 lần đang để "Như xe": giữ lâu MODE không làm gì, giống xe.
+- Chưa gán ô **Giữ** thì giữ lâu tính như bấm 1 lần. Riêng khi 1 lần đang để "như xe": giữ MODE từ 1,2 giây không làm gì,
+  giống xe.
 - App đã gán mà đổi icon (YouTube ReVanced có mục này) hay cập nhật bản mới thì nút vẫn mở được, không phải gán lại.
 - Đang số lùi và camera 360 đang toàn màn hình thì không mở app khác.
 - Phím không ăn: mở **Nhật ký** trong AutoKey, bấm thử vài lần, rồi **Sao chép** gửi để sửa.
@@ -116,7 +143,8 @@ adb install -r AutoKey-gia-lap.apk
 Giả lập phải dùng khóa platform của AOSP thì mới cài được. Mới thử trên Android 9, giống xe.
 
 Chấm tự động: cài thêm hai app nhạc giả, một cái đóng vai YouTube (có hai icon để thử đổi icon), một cái đóng vai
-app theo xe, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY, `kich-ban-nhac.sh` thử nút nhạc:
+app theo xe, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY, `kich-ban-nhac.sh` thử nút nhạc, `kich-ban-may-len.sh`
+khởi động lại máy ảo để thử ô "Lúc máy lên":
 
 ```
 adb root
@@ -126,6 +154,7 @@ adb install -r app-nhac-gia/test.youtube.apk
 adb install -r app-nhac-gia/com.flyme.auto.testmusic.apk
 bash test/may-ao/kich-ban.sh
 bash test/may-ao/kich-ban-nhac.sh
+bash test/may-ao/kich-ban-may-len.sh
 ```
 
 Máy không có KVM vẫn chạy được (chậm):
@@ -139,7 +168,7 @@ Máy không có KVM vẫn chạy được (chậm):
 | `patch.py` | Tải APK gốc, sửa chỗ nhận nút và chỗ gửi lệnh nhạc, thêm mã và màn hình, ký lại |
 | `axml.py` | Thêm vào manifest màn hình AutoKey và chỗ nhận tin vừa cài đè |
 | `arsc.py`, `icon/` | Đổi icon app sang icon AutoKey |
-| `src/` | Đếm số lần bấm, làm việc đã gán, nạp sẵn app, chọn app cho nút nhạc, màn hình cài đặt |
+| `src/` | Đếm số lần bấm, làm việc đã gán, quay về app trước, tự mở app lúc máy lên, nạp sẵn app, chọn app cho nút nhạc, màn hình cài đặt |
 | `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon) |
 | `stubs/` | Khai báo giả các lớp có sẵn trong AutoKeyServer, chỉ để biên dịch |
 | `test/may-ao/` | "Xe giả" có bảng nút trên màn hình, app nhạc giả và kịch bản chạy thử trên máy ảo |

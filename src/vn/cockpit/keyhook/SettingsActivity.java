@@ -18,12 +18,16 @@ import android.database.ContentObserver;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.ShapeDrawable;
+import android.graphics.drawable.shapes.PathShape;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.Handler;
@@ -59,7 +63,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Màn hình gán nút vô lăng: bấm 1 / 2 / 3 lần để mở app hoặc camera 360. */
+/** Màn hình gán nút vô lăng: bấm 1 / 2 / 3 lần hoặc giữ để mở app, camera 360. Chọn cả app tự mở lúc máy lên. */
 public class SettingsActivity extends Activity {
     private static final int BG_TOP = 0xFF0A0D13;
     private static final int BG_BOTTOM = 0xFF151C2A;
@@ -70,19 +74,36 @@ public class SettingsActivity extends Activity {
     private static final int LINE = 0x1AFFFFFF;
     private static final int OK = 0xFF4CD08A;
     private static final int BAD = 0xFFFF7A6B;
+    private static final int START_COLOR = 0xFFFFB454;
     /** Cỡ màn hình lúc thiết kế. Mọi kích thước nhân theo màn hình thật nên màn nào cũng cùng một bố cục. */
     private static final float DESIGN_WIDTH = 1280, DESIGN_HEIGHT = 680;
     /** Đã gọi phần xử lý phím dậy mà chừng này giây chưa thấy trả lời thì báo là chưa chạy. */
     private static final int START_SECONDS = 10;
 
-    /** Một ô "bấm mấy lần" trên màn hình. */
+    /** Một ô để gán việc: nút nào, bấm mấy lần hay giữ. */
     private static final class Slot {
-        String key;
-        int clicks;
+        /** null là ô "lúc máy lên", không thuộc nút nào. */
+        final String key;
+        /** Số lần bấm, hoặc Config.HOLD. */
+        final int clicks;
         TextView caption;
         TextView value;
         TextView arrow;
         ImageView icon;
+
+        Slot(String key, int clicks) {
+            this.key = key;
+            this.clicks = clicks;
+        }
+
+        String name() {
+            return key == null ? "Lúc máy lên" : clicks == Config.HOLD ? "Giữ nút" : "Bấm " + clicks + " lần";
+        }
+
+        /** Để trống ô này thì gọi là gì. Bấm 1 lần mà để trống là chặn luôn việc của xe. */
+        String nothing(boolean choosing) {
+            return key == null ? "Không mở gì" : clicks == 1 ? "Không làm gì" : choosing ? "Không gán" : "Chưa gán";
+        }
     }
 
     /** Một app trong hộp chọn, đọc sẵn tên và icon để cuộn không khựng. */
@@ -161,15 +182,13 @@ public class SettingsActivity extends Activity {
         row.setClipChildren(false);
         root.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         buildKey(row, Config.HOME, WheelView.GELLY_COLOR);
-        LinearLayout.LayoutParams middle = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.5f);
-        middle.leftMargin = middle.rightMargin = px(16);
-        wheel = new WheelView(this);
-        row.addView(wheel, middle);
+        buildMiddle(row);
         buildKey(row, Config.MODE, WheelView.MODE_COLOR);
 
         TextView help = text(root, 16, MUTED);
         help.setGravity(Gravity.CENTER_HORIZONTAL);
-        help.setText("Chạm một ô để chọn việc cho nút   ·   Nút  <  >  và con lăn tự điều khiển YouTube, app nhạc đang phát");
+        help.setText("Chạm một ô để chọn việc   ·   App đang hiện mà bấm lại nút đó thì về app trước   ·   "
+                + "Nút  <  >  và con lăn điều khiển app nhạc đang phát");
 
         setContentView(root);
     }
@@ -210,8 +229,24 @@ public class SettingsActivity extends Activity {
         });
     }
 
-    /** Một cột: tên nút và ba thẻ bấm 1 / 2 / 3 lần. */
-    private void buildKey(LinearLayout row, final String key, int color) {
+    /** Cột giữa: vô lăng, dưới là ô chọn app tự mở lúc máy lên. */
+    private void buildMiddle(LinearLayout row) {
+        LinearLayout box = column();
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setClipChildren(false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.5f);
+        lp.leftMargin = lp.rightMargin = px(16);
+        row.addView(box, lp);
+        wheel = new WheelView(this);
+        box.addView(wheel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        LinearLayout.LayoutParams card = new LinearLayout.LayoutParams(px(360), ViewGroup.LayoutParams.WRAP_CONTENT);
+        card.bottomMargin = px(12);
+        box.addView(card(new Slot(null, 0), "", START_COLOR), card);
+    }
+
+    /** Một cột: tên nút, ba thẻ bấm 1 / 2 / 3 lần và thẻ giữ nút. */
+    private void buildKey(LinearLayout row, String key, int color) {
         LinearLayout box = column();
         box.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(box, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
@@ -228,52 +263,54 @@ public class SettingsActivity extends Activity {
         title.setTypeface(medium());
         title.setPadding(px(12), 0, 0, 0);
 
-        for (int n = 1; n <= Config.MAX_CLICKS; n++) {
-            final Slot slot = new Slot();
-            slot.key = key;
-            slot.clicks = n;
-
-            LinearLayout card = new LinearLayout(this);
-            card.setGravity(Gravity.CENTER_VERTICAL);
-            card.setBackground(ripple(rounded(0x0DFFFFFF, 18, LINE), 18));
-            card.setPadding(px(16), px(12), px(20), px(12));
-            card.setClickable(true);
-            card.setFocusable(true);
-            card.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    chooseAction(slot);
-                }
-            });
+        for (int n : Config.SLOTS) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.topMargin = px(10);
-            box.addView(card, lp);
-
-            TextView badge = new TextView(this);
-            badge.setText(n + "×");
-            badge.setTextColor(color);
-            badge.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * unit);
-            badge.setTypeface(medium());
-            badge.setGravity(Gravity.CENTER);
-            badge.setBackground(oval(color & 0x00FFFFFF | 0x1F000000));
-            card.addView(badge, new LinearLayout.LayoutParams(px(46), px(46)));
-
-            LinearLayout words = column();
-            words.setPadding(px(16), 0, px(12), 0);
-            card.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            slot.caption = text(words, 14, MUTED);
-            slot.caption.setText("Bấm " + n + " lần");
-            slot.value = text(words, 21, TEXT);
-            slot.value.setTypeface(medium());
-            slot.value.setSingleLine();
-            slot.value.setEllipsize(TextUtils.TruncateAt.END);
-
-            slot.icon = new ImageView(this);
-            card.addView(slot.icon, new LinearLayout.LayoutParams(px(40), px(40)));
-            slot.arrow = text(card, 26, FAINT);
-            slot.arrow.setText("›");
-            slots.add(slot);
+            box.addView(card(new Slot(key, n), n == Config.HOLD ? "Giữ" : n + "×", color), lp);
         }
+    }
+
+    /** Thẻ của một ô: huy hiệu tròn, tên ô, việc đang gán. Chạm vào để chọn việc khác. */
+    private View card(final Slot slot, String badge, int color) {
+        LinearLayout card = new LinearLayout(this);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackground(ripple(rounded(0x0DFFFFFF, 18, LINE), 18));
+        card.setPadding(px(16), px(12), px(20), px(12));
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                chooseAction(slot);
+            }
+        });
+
+        TextView mark = new TextView(this);
+        mark.setText(badge);
+        mark.setTextColor(color);
+        mark.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * unit);
+        mark.setTypeface(medium());
+        mark.setGravity(Gravity.CENTER);
+        mark.setBackground(oval(color & 0x00FFFFFF | 0x1F000000));
+        if (slot.key == null) mark.setForeground(powerSign(color));
+        card.addView(mark, new LinearLayout.LayoutParams(px(46), px(46)));
+
+        LinearLayout words = column();
+        words.setPadding(px(16), 0, px(12), 0);
+        card.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        slot.caption = text(words, 14, MUTED);
+        slot.caption.setText(slot.name());
+        slot.value = text(words, 21, TEXT);
+        slot.value.setTypeface(medium());
+        slot.value.setSingleLine();
+        slot.value.setEllipsize(TextUtils.TruncateAt.END);
+
+        slot.icon = new ImageView(this);
+        card.addView(slot.icon, new LinearLayout.LayoutParams(px(40), px(40)));
+        slot.arrow = text(card, 26, FAINT);
+        slot.arrow.setText("›");
+        slots.add(slot);
+        return card;
     }
 
     @Override
@@ -344,7 +381,7 @@ public class SettingsActivity extends Activity {
         AsyncTask.SERIAL_EXECUTOR.execute(new Runnable() {
             @Override public void run() {
                 for (final Slot slot : slots) {
-                    final String action = Config.get(SettingsActivity.this, slot.key, slot.clicks);
+                    final String action = action(slot);
                     final String label = Config.label(SettingsActivity.this, action);
                     final Drawable icon = appIcon(action);
                     h.post(new Runnable() {
@@ -355,12 +392,16 @@ public class SettingsActivity extends Activity {
         });
     }
 
+    private String action(Slot slot) {
+        return slot.key == null ? Config.startApp(this) : Config.get(this, slot.key, slot.clicks);
+    }
+
     private void showSlot(Slot slot, String action, String label, Drawable icon) {
         boolean factory = Config.DEFAULT.equals(action);
-        boolean empty = slot.clicks > 1 && Config.NONE.equals(action);
-        slot.caption.setText("Bấm " + slot.clicks + " lần" + (factory ? "  ·  như xe" : ""));
-        slot.value.setText(factory ? Config.factoryJob(slot.key) : empty ? "Chưa gán" : label);
-        slot.value.setTextColor(Config.NONE.equals(action) ? FAINT : TEXT);
+        boolean none = Config.NONE.equals(action);
+        slot.caption.setText(slot.name() + (factory && slot.clicks == 1 ? "  ·  như xe" : ""));
+        slot.value.setText(factory ? Config.factoryJob(slot.key) : none ? slot.nothing(false) : label);
+        slot.value.setTextColor(none ? FAINT : TEXT);
         slot.icon.setImageDrawable(icon);
         slot.icon.setVisibility(icon == null ? View.GONE : View.VISIBLE);
         slot.arrow.setVisibility(icon == null ? View.VISIBLE : View.GONE);
@@ -384,18 +425,20 @@ public class SettingsActivity extends Activity {
         loadApps(); // đọc trước, lát nữa bấm "Mở ứng dụng…" là có sẵn
         final Dialog dialog = new Dialog(this);
         LinearLayout list = column();
-        String current = Config.get(this, slot.key, slot.clicks);
-        int accent = Config.MODE.equals(slot.key) ? WheelView.MODE_COLOR : WheelView.GELLY_COLOR;
-        // Nút GELLY theo xe đã là về màn hình chính, không hiện hai dòng giống nhau.
+        String current = action(slot);
         boolean gelly = Config.HOME.equals(slot.key);
+        int accent = slot.key == null ? START_COLOR : gelly ? WheelView.GELLY_COLOR : WheelView.MODE_COLOR;
+        // Nút GELLY theo xe đã là về màn hình chính, không hiện hai dòng giống nhau.
         if (gelly && Config.GO_HOME.equals(current)) current = Config.DEFAULT;
-        String[] actions = {null, Config.CAMERA_360, Config.GO_HOME, Config.DEFAULT, Config.NONE};
+        String[] actions = slot.key == null ? new String[]{null, Config.NONE}
+                : gelly ? new String[]{null, Config.CAMERA_360, Config.DEFAULT, Config.NONE}
+                : new String[]{null, Config.CAMERA_360, Config.GO_HOME, Config.DEFAULT, Config.NONE};
         for (final String action : actions) {
-            if (gelly && Config.GO_HOME.equals(action)) continue;
             boolean selected = action == null ? current.startsWith(Config.APP_PREFIX) : action.equals(current);
             String name = action == null ? "Mở ứng dụng…"
-                    : Config.DEFAULT.equals(action) ? Config.factoryJob(slot.key) + " (như xe)"
-                    : Config.NONE.equals(action) && slot.clicks > 1 ? "Không gán"
+                    : Config.DEFAULT.equals(action)
+                            ? Config.factoryJob(slot.key) + (slot.clicks == 1 ? " (như xe)" : "")
+                    : Config.NONE.equals(action) ? slot.nothing(true)
                     : Config.label(this, action);
             choice(list, name, selected ? "✓" : action == null ? "›" : "", selected, accent, new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -408,8 +451,11 @@ public class SettingsActivity extends Activity {
                 }
             });
         }
-        show(dialog, Config.keyName(slot.key) + "  ·  bấm " + slot.clicks + " lần", scrolling(list), 560,
-                slot.clicks == 1 ? null : hint("Gán ô này thì bấm 1 lần sẽ chậm hơn một nhịp."));
+        String hint = slot.key == null ? "Màn hình chính hiện vài giây là mở. Đang lùi thì lùi xong mới mở."
+                : slot.clicks == Config.HOLD ? "Giữ 0,7 giây. Gán ô này thì bấm 1 lần phải nhả tay ra mới làm."
+                : slot.clicks > 1 ? "Gán ô này thì bấm 1 lần sẽ chậm hơn một nhịp." : null;
+        show(dialog, slot.key == null ? slot.name() : Config.keyName(slot.key) + "  ·  "
+                + slot.name().toLowerCase(Locale.ROOT), scrolling(list), 560, hint == null ? null : hint(hint));
     }
 
     private void chooseWindow() {
@@ -464,9 +510,10 @@ public class SettingsActivity extends Activity {
     }
 
     private void assign(Slot slot, String action) {
-        Config.set(this, slot.key, slot.clicks, action);
+        if (slot.key == null) Config.setStartApp(this, action);
+        else Config.set(this, slot.key, slot.clicks, action);
         updateSlots();
-        if (action.startsWith(Config.APP_PREFIX)) {
+        if (slot.key != null && action.startsWith(Config.APP_PREFIX)) {
             Preloader.start(getApplicationContext(), Collections.singleton(action));
         }
     }
@@ -702,6 +749,21 @@ public class SettingsActivity extends Activity {
 
     private RippleDrawable ripple(Drawable content, int radius) {
         return new RippleDrawable(ColorStateList.valueOf(0x30FFFFFF), content, rounded(Color.WHITE, radius, 0));
+    }
+
+    /** Hình nút nguồn. Vẽ lấy vì font trên xe có thể không có ký hiệu này. */
+    private Drawable powerSign(int color) {
+        Path path = new Path();
+        path.addArc(14.5f, 15.5f, 31.5f, 32.5f, -55, 290);
+        path.moveTo(23, 12.5f);
+        path.lineTo(23, 22);
+        ShapeDrawable sign = new ShapeDrawable(new PathShape(path, 46, 46));
+        Paint paint = sign.getPaint();
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(2.4f);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(color);
+        return sign;
     }
 
     private static Typeface medium() {
