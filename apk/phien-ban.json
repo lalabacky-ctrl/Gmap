@@ -1,6 +1,6 @@
 {
-  "versionCode": 2026122402,
-  "size": 5655816,
-  "sha256": "7386a08450459f289d01fbefc360012439be92c4f8a6c1a814d239008d9d6eb4",
-  "news": "Giữ nút, bấm lại để về app trước, tự mở app lúc máy lên."
+  "versionCode": 2026122403,
+  "size": 5664008,
+  "sha256": "48d701b8c2110ebc6d050505cc721e3a59590a4deba06f1d4d6eae889d00909b",
+  "news": "Thêm việc “Về app trước” để gán cho nút. App tự tải và tự cài bản mới."
 }
