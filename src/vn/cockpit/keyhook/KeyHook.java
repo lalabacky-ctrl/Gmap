@@ -245,6 +245,7 @@ public final class KeyHook {
                         : n.line + " → " + Config.label(asCurrentUser(app), n.action)));
             }
             Config.log(app, lines.toString());
+            Config.warm(app);
         } catch (Throwable t) {
             Log.w(TAG, "không ghi được nhật ký", t);
         }

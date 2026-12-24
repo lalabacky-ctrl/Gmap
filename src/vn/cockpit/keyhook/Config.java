@@ -137,6 +137,15 @@ final class Config {
         return WINDOW_NAMES[i];
     }
 
+    /**
+     * Đọc sẵn các ô đã gán, gọi sau mỗi lần ghi nhật ký. Android nhớ giúp các giá trị đã đọc, nhưng có ai ghi vào cài đặt
+     * chung của máy là nó quên hết, lần bấm sau lại phải chờ hỏi từng ô.
+     */
+    static void warm(Context c) {
+        apps(c);
+        window(c);
+    }
+
     /** Các app đã gán cho nút, mỗi app một lần. */
     static Set<String> apps(Context c) {
         Set<String> apps = new LinkedHashSet<>();
