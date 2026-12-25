@@ -37,7 +37,7 @@ code giống hệt AutoKeyServer theo xe `26020313`.
 
 Giữ bài kế / bài trước thì tua, nếu app có tua. YouTube không có nên giữ nút không làm gì.
 
-Muốn biết lệnh vào đâu, mở **Nhật ký** trong AutoKey: `Nút bài kế → YouTube ReVanced`,
+Muốn biết lệnh vào đâu, mở AutoKey, bấm **Cài đặt** → **Nhật ký**: `Nút bài kế → YouTube ReVanced`,
 hoặc `Nút bài kế → để xe xử lý (lý do)`.
 
 ## Về app trước
@@ -72,8 +72,8 @@ chờ nhả tay ra mới làm, vì lúc vừa nhấn xuống chưa biết là b�
 ## Mở app nhanh
 
 - Nút chỉ gán **bấm 1 lần**: app mở ngay lúc ngón tay vừa nhấn xuống.
-- Có gán thêm bấm 2 hoặc 3 lần: bấm 1 lần phải chờ 0,3 giây xem có bấm tiếp không. Chỉnh ở **Nhịp bấm**: muốn ăn
-  nhanh hơn thì chọn **Rất nhanh** (0,2 giây), hay bị tính thiếu lần thì chọn chậm hơn.
+- Có gán thêm bấm 2 hoặc 3 lần: bấm 1 lần phải chờ 0,3 giây xem có bấm tiếp không. Chỉnh ở **Cài đặt** → **Nhịp bấm**:
+  muốn ăn nhanh hơn thì chọn **Rất nhanh** (0,2 giây), hay bị tính thiếu lần thì chọn chậm hơn.
 - App hiện ra liền, không trượt như lúc bấm icon (Android 9 mất tới 0,6 giây cho đoạn trượt).
 - Máy lên được chừng 20 giây thì các app đã gán được nạp sẵn, nằm chờ phía sau chứ không hiện lên, nên lần mở đầu
   tiên cũng đỡ chờ. App nặng như YouTube thì thấy rõ, app nhẹ thì gần như không khác. Vừa gán app nào thì app đó
@@ -86,7 +86,8 @@ Mỗi lần máy lên, rồi cứ 6 tiếng một lần, AutoKey hỏi thư mụ
 Có thì tải về để đó, **lần máy lên sau mới cài**, vì lúc cài nút vô lăng ngưng chừng 20 giây. Không phải bấm gì, các nút
 đã gán còn nguyên.
 
-- Muốn có liền thì đỗ xe, mở AutoKey, bấm **Cập nhật** ở góc trên bên phải → **Cài ngay**. Tắt tự cập nhật cũng ở đó.
+- Muốn có liền thì đỗ xe, mở AutoKey, bấm **Có bản mới** ở góc trên bên phải → **Cài ngay**. Chưa thấy nút đó thì vào
+  **Cài đặt** → **Cập nhật** để hỏi lại. Tắt tự cập nhật cũng ở đó.
 - Đầu máy phải có mạng. Không có mạng, hoặc tắt máy lúc đang tải, thì lần sau tự tải lại.
 - File phải đúng cỡ và đúng mã SHA-256 ghi trong `apk/phien-ban.json`, đúng khóa ký, thì mới được cài. Không cài được thì
   bản cũ vẫn chạy, lý do ghi trong **Nhật ký**.
@@ -99,12 +100,12 @@ Phát hành bản mới: tăng `NEW_VERSION`, sửa `NEWS` trong `patch.py`, đ�
 
 ## Cài
 
-1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2026122403`, dưới 6 MB), chép vào USB.
+1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2026122501`, dưới 6 MB), chép vào USB.
 2. Cài `AutoKey.apk` đè lên AutoKeyServer (trình quản lý file, hoặc `adb install -r AutoKey.apk`).
    Đừng gỡ bản cũ trước. Phần xử lý phím tự chạy lại, không cần khởi động lại đầu máy.
 3. Bấm **Mở** ngay trên màn hình cài xong, hoặc mở icon **AutoKey**. Góc trên bên trái phải là **● Đang chạy từ …**.
 4. Bấm nút MODE trên vô lăng, nút đó phải nháy sáng trên hình.
-5. Chạm một ô, ví dụ **MODE · Bấm 2 lần** → **Mở ứng dụng…** → chọn app.
+5. Chạm một ô, ví dụ **MODE · Bấm 2 lần**, rồi chạm app ở bên phải hoặc việc khác ở bên trái là xong.
 
 Vẫn báo **Chưa chạy** thì khởi động lại đầu máy một lần.
 
@@ -133,6 +134,8 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
 
 ## Lưu ý
 
+- Bấm lố tay thì cái dư bị bỏ qua: nút gán tới 2 lần mà bấm liền 3, 4 cái thì vẫn chỉ tính là 2 lần.
+- App đã gán mà bị gỡ khỏi máy: bấm nút thì hiện dòng báo, và ô đó thành chữ đỏ trong AutoKey.
 - Bản vá dựa trên AutoKeyServer `26020313`. Đầu máy chạy bản khác (ví dụ `260107718`) thì cài xong
   phải thử lại **tất cả** nút vô lăng (âm lượng, chuyển bài, nghe gọi, giọng nói). Có nút lỗi thì gỡ ra.
 - Nếu đang dùng **Coon**, Coon sẽ không nhận được MODE / GELLY nữa.
@@ -141,7 +144,7 @@ Không có máy tính: thử vào Cài đặt → Ứng dụng → AutoKeyServer
   giống xe.
 - App đã gán mà đổi icon (YouTube ReVanced có mục này) hay cập nhật bản mới thì nút vẫn mở được, không phải gán lại.
 - Đang số lùi và camera 360 đang toàn màn hình thì không mở app khác.
-- Phím không ăn: mở **Nhật ký** trong AutoKey, bấm thử vài lần, rồi **Sao chép** gửi để sửa.
+- Phím không ăn: mở AutoKey, **Cài đặt** → **Nhật ký**, bấm thử vài lần rồi chụp màn hình gửi để sửa.
 
 ## Chạy thử trên máy ảo, phần mềm giả lập
 
@@ -166,7 +169,10 @@ adb install -r AutoKey-gia-lap.apk
 
 Giả lập phải dùng khóa platform của AOSP thì mới cài được. Mới thử trên Android 9, giống xe.
 
-Chấm tự động: cài thêm hai app nhạc giả, một cái đóng vai YouTube (có hai icon để thử đổi icon), một cái đóng vai
+`mvn -f test/don-vi test` thử từng phần của mã trên máy tính, không cần máy ảo, chừng nửa phút. GitHub cũng chạy nó mỗi lần
+đẩy mã lên.
+
+Chấm tự động trên máy ảo: cài thêm hai app nhạc giả, một cái đóng vai YouTube (có hai icon để thử đổi icon), một cái đóng vai
 app theo xe, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY, `kich-ban-nhac.sh` thử nút nhạc, `kich-ban-may-len.sh`
 khởi động lại máy ảo để thử ô "Lúc máy lên":
 
@@ -203,6 +209,7 @@ Máy không có KVM vẫn chạy được (chậm):
 | `src/` | Đếm số lần bấm, làm việc đã gán, quay về app trước, tự mở app lúc máy lên, nạp sẵn app, chọn app cho nút nhạc, tự cập nhật, màn hình cài đặt |
 | `assets/` | Ảnh vô lăng trên màn hình gán nút (lấy từ app Coon) |
 | `stubs/` | Khai báo giả các lớp có sẵn trong AutoKeyServer, chỉ để biên dịch |
+| `test/don-vi/` | Thử từng phần của mã: đếm bấm, mở app, nút nhạc, tự cập nhật, màn hình cài đặt |
 | `test/may-ao/` | "Xe giả" có bảng nút trên màn hình, app nhạc giả, GitHub giả và kịch bản chạy thử trên máy ảo |
 
 Build trên máy tính: `bash tools/tao-khoa-platform.sh tai`, rồi `python3 patch.py`

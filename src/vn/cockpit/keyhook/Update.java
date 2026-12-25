@@ -13,7 +13,6 @@ import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
-import android.widget.Toast;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -145,16 +144,21 @@ final class Update {
      */
     private static void schedule(Context c, boolean on) {
         JobScheduler jobs = c.getSystemService(JobScheduler.class);
-        if (on) {
+        if (!on) {
+            jobs.cancel(JOB);
+            return;
+        }
+        try {
             jobs.schedule(new JobInfo.Builder(JOB, new ComponentName(c, UpdateJob.class)).setPeriodic(PERIOD_MS)
                     .setBackoffCriteria(RETRY_MS, JobInfo.BACKOFF_POLICY_EXPONENTIAL).build());
-        } else {
-            jobs.cancel(JOB);
+        } catch (IllegalStateException e) { // các app hệ thống dùng chung một mức, app khác hẹn quá nhiều là hết chỗ
+            Log.w(TAG, "không hẹn giờ được, chờ máy lên lần sau", e);
         }
     }
 
+    /** Máy có nhiều người dùng thì chỉ người dùng 0 lo việc này, kẻo tải và cài hai lần. */
     private static boolean auto(Context c) {
-        return possible() && Config.autoUpdate(c);
+        return possible() && Config.autoUpdate(c) && KeyHook.handle(0).equals(Process.myUserHandle());
     }
 
     /**
@@ -203,7 +207,7 @@ final class Update {
 
     /** Màn hình đang mở lại thì chờ nó hiện ra xong hãy gọi: gọi sớm, máy chậm, thì dòng báo hết giờ trước khi kịp hiện. */
     static void sayUpdated(Context c) {
-        if (updated) Toast.makeText(c, "AutoKey vừa lên bản " + Config.version(c), Toast.LENGTH_LONG).show();
+        if (updated) KeyHook.say(c, "AutoKey vừa lên bản " + Config.version(c));
         updated = false;
     }
 

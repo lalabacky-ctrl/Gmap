@@ -28,9 +28,9 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122403
+NEW_VERSION = 2026122501
 # Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
-NEWS = "Thêm việc “Về app trước” để gán cho nút. App tự tải và tự cài bản mới."
+NEWS = "Gán app gọn hơn: chạm ô rồi chạm app là xong. Bấm nút hay chạm lố tay không bị dính việc khác."
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent

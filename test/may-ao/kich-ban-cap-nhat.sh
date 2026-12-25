@@ -70,7 +70,7 @@ bat_dau "" 0; hen; may_len; sleep 5
 
 bat_dau "" 0
 $ADB shell "setprop pm.dexopt.install speed-profile; am start -W -n $APP/vn.cockpit.keyhook.SettingsActivity >/dev/null"
-cham_chu "Cập nhật" && cham_chu "Cập nhật ngay" && cho 60 "dumpsys package $APP | grep -q versionCode=$MOI"
+cham_chu "Cài đặt" && cham_chu "Cập nhật" && cham_chu "Cập nhật ngay" && cho 60 "dumpsys package $APP | grep -q versionCode=$MOI"
 cham "Đang tắt tự cập nhật mà bấm cập nhật: cài liền" $? "bản $(ban)"
 cho 60 "[ -n \"\$(pidof $APP)\" ]"; cham "Còn đang biên dịch, phần phím đã chạy lại" $? "phần phím chưa chạy"
 # Biên dịch xong Android tắt app lần nữa: sau lần đó màn hình mới được mở lại.

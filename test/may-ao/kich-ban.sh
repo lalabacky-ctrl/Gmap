@@ -63,6 +63,10 @@ CAMERA="controlAVM"
 SET=com.android.settings; NHA=com.android.launcher3; CALC=com.android.calculator2; CLOCK=com.android.deskclock
 MO_CALC="cmd activity start-activity -W -n $CALC/.Calculator >/dev/null 2>&1;"
 VE_NHA="cmd activity start-activity -W -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1;"
+# đóng hết app đang mở, chỉ còn màn hình chính
+DONG_HET='cmd activity stack list | while read a b c; do
+  case "$a$c" in Stack*) id=${b#id=};; configuration=*mActivityType=standard*) echo $id;; esac
+done | while read id; do cmd activity stack remove $id </dev/null; done >/dev/null 2>&1;'
 DANG_O=
 
 for k in mode home; do for n in 1 2 3 giu; do gan $k $n -; done; done
@@ -74,6 +78,8 @@ thu "MODE gán 2 lần = camera, bấm 1 lần: đổi nguồn âm như xe" $MOD
 thu "MODE bấm 2 lần: mở camera 360, không đổi nguồn âm" $MODE 2 80 120 $SET "camera 360 mo" "$DOI_NGUON"
 thu "MODE bấm 2 lần nữa: tắt camera 360" $MODE 2 80 120 $SET "camera 360 tat" "$DOI_NGUON"
 thu "MODE bấm 2 lần cách nhau 1,2 giây: tính là hai lần bấm đơn" $MODE 2 80 1200 $SET "$DOI_NGUON" $CAMERA
+thu "MODE lỡ tay bấm 3 lần: chỉ mở camera 360, cái dư bỏ qua" $MODE 3 80 120 $SET "camera 360 mo" "$DOI_NGUON"
+thu "MODE lỡ tay bấm 4 lần: chỉ tắt camera 360, hai cái dư bỏ qua" $MODE 4 80 120 $SET "camera 360 tat" "$DOI_NGUON|camera 360 mo"
 thu "MODE giữ 1,5 giây: không làm gì, như xe" $MODE 1 1500 120 $SET "giữ lâu → không làm gì" "$DOI_NGUON|$CAMERA"
 gan home 2 $APP_CLOCK; gan home 3 $APP_CALC
 thu "GELLY bấm 3 lần: mở Máy tính" $GELLY 3 80 120 com.android.calculator2 "GELLY bấm 3 lần"
@@ -94,6 +100,8 @@ thu "Về app trước, bấm liền hai cái: về một lần rồi đứng y�
 thu "Về app trước, lát sau bấm nữa: quay lại app hồi nãy" $MODE 2 80 1300 $CALC "MODE bấm 1 lần → ve:$CALC"
 DANG_O="$MO_CALC $VE_NHA"
 thu "Về app trước lúc đang ở màn hình chính: ra app xem gần nhất" $MODE 1 80 120 $CALC "MODE bấm 1 lần → ve:$CALC"
+DANG_O="$VE_NHA $DONG_HET"
+thu "Về app trước mà chưa mở app nào: đứng yên và báo lên màn hình" $MODE 1 80 120 $NHA "báo: Chưa có app nào để về"
 DANG_O=; gan mode 1 $APP_CALC
 thu "Bấm liền hai cái lúc mở app: app mở ra rồi đứng yên" $MODE 2 80 120 $CALC "MODE bấm 1 lần → app:$CALC" "→ ve:|→ man_hinh_chinh"
 gan mode giu $APP_CLOCK
@@ -110,7 +118,7 @@ DANG_O=
 thu "GELLY giữ lần nữa: tắt camera 360" $GELLY 1 1000 120 $SET "camera 360 tat"
 gan home giu -
 gan mode 1 app:khong.co/khong.co.App
-thu "MODE gán app đã gỡ: không mở gì, không sập" $MODE 1 80 120 $SET "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
+thu "MODE gán app đã gỡ: báo lên màn hình, không sập" $MODE 1 80 120 $SET "báo: App gán cho Nút MODE đã gỡ" "$DOI_NGUON|$CAMERA"
 gan mode 1 app:${ICON}1; doi_icon 2 1
 thu "App đã gán vừa đổi icon: vẫn mở app đó" $MODE 1 80 120 test.youtube "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
 nhat_ky "App đã gán vừa đổi icon: nhật ký ghi tên đang dùng" "Mở Icon hai"

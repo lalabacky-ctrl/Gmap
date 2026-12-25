@@ -28,6 +28,8 @@ final class ClickCounter {
     private int count;
     private int max;
     private boolean holdable;
+    /** Vừa bấm đủ số lần và đã làm. Bấm dư thêm ngay sau đó thì bỏ qua, kẻo lố tay một cái là dính thêm việc của ô khác. */
+    private boolean full;
 
     /** Đã nhả nút và hết thời gian chờ lần bấm kế tiếp. */
     private final Runnable done = new Runnable() {
@@ -48,6 +50,13 @@ final class ClickCounter {
         }
     };
 
+    /** Đã ngơi tay: lần bấm sau tính lại từ đầu. */
+    private final Runnable rested = new Runnable() {
+        @Override public void run() {
+            full = false;
+        }
+    };
+
     ClickCounter(Timer timer, Listener listener) {
         this.timer = timer;
         this.listener = listener;
@@ -60,6 +69,10 @@ final class ClickCounter {
      * @param holdable nút có gán việc cho "giữ": lần nhấn đầu phải chờ nhả tay mới biết là bấm hay giữ
      */
     void press(int max, boolean holdable) {
+        if (full) {
+            rest(LONG_HOLD_MS);
+            return;
+        }
         timer.cancel(done);
         timer.cancel(held);
         this.max = max;
@@ -72,6 +85,10 @@ final class ClickCounter {
 
     /** Nút được nhả ra: đủ số lần thì làm ngay, chưa đủ thì chờ lần bấm kế tiếp. */
     void release(long windowMs) {
+        if (full) {
+            rest(windowMs);
+            return;
+        }
         if (count == 0) return;
         timer.cancel(held);
         timer.cancel(done);
@@ -87,6 +104,15 @@ final class ClickCounter {
     private void finish(boolean longHold) {
         int n = count;
         count = 0;
+        if (n > 1 && n >= max) {
+            full = true;
+            rest(LONG_HOLD_MS); // xe không báo nhả thì chừng này cũng coi là đã ngơi tay
+        }
         if (n > 0) listener.onClicks(n, longHold);
+    }
+
+    private void rest(long ms) {
+        timer.cancel(rested);
+        timer.post(rested, ms);
     }
 }

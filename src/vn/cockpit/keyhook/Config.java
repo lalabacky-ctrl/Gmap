@@ -241,6 +241,11 @@ final class Config {
         return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
     }
 
+    /** Tên gói của app đã gán. */
+    static String appOf(String action) {
+        return action.substring(APP_PREFIX.length()).split("/")[0];
+    }
+
     /**
      * Cửa vào của app đã gán. Đổi icon (YouTube ReVanced có mục này) hay cập nhật thì app có thể tắt cửa cũ,
      * mở cửa khác. Khi đó lấy cửa đang có icon ngoài màn hình chính, khỏi phải gán lại.
@@ -270,8 +275,7 @@ final class Config {
             PackageManager pm = c.getPackageManager();
             ActivityInfo entry = entry(pm, action);
             if (entry != null) return "Mở " + entry.loadLabel(pm);
-            ComponentName saved = ComponentName.unflattenFromString(action.substring(APP_PREFIX.length()));
-            if (saved != null) return "App đã gỡ (" + saved.getPackageName() + ")";
+            return "App đã gỡ (" + appOf(action) + ")";
         }
         if (action.startsWith(BACK_PREFIX)) return "Về " + appName(c, action.substring(BACK_PREFIX.length()));
         if (action.startsWith(PLAYER_PREFIX)) return appName(c, action.substring(PLAYER_PREFIX.length()));

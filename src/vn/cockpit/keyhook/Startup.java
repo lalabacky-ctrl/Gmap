@@ -1,7 +1,6 @@
 package vn.cockpit.keyhook;
 
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -109,8 +108,7 @@ final class Startup {
                 return CALM_MS;
             }
             String action = Config.startApp(app);
-            ComponentName name = action.startsWith(Config.APP_PREFIX) ? KeyHook.component(app, action, user) : null;
-            if (name == null) {
+            if (!action.startsWith(Config.APP_PREFIX)) {
                 markDone();
                 return 0;
             }
@@ -120,13 +118,13 @@ final class Startup {
                 return CHECK_MS;
             }
             if (opened) {
-                if (Tasks.now().showsHome()) KeyHook.open(app, name, user);
+                if (Tasks.now().showsHome()) KeyHook.open(app, action, user);
                 return 0;
             }
             opened = true;
             markDone();
             KeyHook.note(app, reason, action);
-            KeyHook.open(app, name, user);
+            KeyHook.open(app, action, user);
             return LOOK_BACK_MS;
         }
     }

@@ -4,7 +4,6 @@ import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.app.Application;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -15,12 +14,17 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.util.Log;
+import android.util.TypedValue;
+import android.view.WindowManager;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import com.flyme.auto.keyserver.handler.HomeKeyHandler;
 import com.flyme.auto.keyserver.handler.ModeKeyHandler;
 import com.flyme.auto.keyserver.manager.AVMManager;
 import com.flyme.auto.keyserver.utils.BinderUtil;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -61,7 +65,7 @@ public final class KeyHook {
     static volatile Context keyApp;
     /** Phần phím bắt đầu chạy khi máy đã mở được bao lâu (ms). Không ghi giờ: lúc mới nổ máy giờ có thể còn sai. */
     private static long startedAt;
-    /** Trước lúc này là màn hình AutoKey đang mở: ghi nhật ký ngay để nút trên hình vô lăng nháy theo tay bấm. */
+    /** Trước lúc này là màn hình AutoKey đang mở: ghi cả lúc nhấn, lúc nhả để nút trên hình vô lăng nháy theo tay bấm. */
     private static volatile long watchedUntil;
 
     /** App của lần bấm vừa rồi (hay LAST_APP), app đã quay về (null là không có), và lúc nào thì coi như hiện xong. */
@@ -179,9 +183,12 @@ public final class KeyHook {
         try {
             final Context app = context.getApplicationContext();
             final boolean claimed = Config.claims(app, key);
-            note(app, Config.keyName(key)
+            String line = Config.keyName(key)
                     + (state == PRESS ? " nhấn" : state == RELEASE ? " nhả" : " (" + state + ")")
-                    + (claimed ? "" : " — để xe xử lý"), null, SystemClock.elapsedRealtime() > watchedUntil);
+                    + (claimed ? "" : " — để xe xử lý");
+            // Không ai xem thì khỏi ghi: mỗi lần ghi là máy chép lại cả file cài đặt chung.
+            if (SystemClock.elapsedRealtime() < watchedUntil) note(app, line, null);
+            else Log.i(TAG, line);
             if (!claimed) {
                 if (Config.HOME.equals(key)) Startup.cancel(); // xe về màn hình chính
                 return false;
@@ -207,14 +214,11 @@ public final class KeyHook {
      *
      * @param action việc sắp làm, hoặc null
      */
-    static void note(Context app, String line, String action) {
-        note(app, line, action, action != null
-                && (action.startsWith(Config.APP_PREFIX) || action.startsWith(Config.BACK_PREFIX)));
-    }
-
-    /** @param later app sắp hiện: gom dòng này lại, chờ nó hiện ra rồi mới ghi */
-    private static void note(final Context app, String line, String action, boolean later) {
+    static void note(final Context app, String line, String action) {
         Log.i(TAG, action == null ? line : line + " → " + action);
+        // App sắp hiện: gom dòng này lại, chờ nó hiện ra rồi mới ghi.
+        boolean later = action != null
+                && (action.startsWith(Config.APP_PREFIX) || action.startsWith(Config.BACK_PREFIX));
         synchronized (NOTES) {
             NOTES.add(new Note(line, action));
             later &= NOTES.size() < MAX_NOTES;
@@ -285,7 +289,7 @@ public final class KeyHook {
         try {
             String action = Config.get(app, key, slot);
             if (action.startsWith(Config.APP_PREFIX) || Config.LAST_APP.equals(action)) {
-                switchApp(app, line, action);
+                switchApp(app, key, line, action);
                 return;
             }
             lastApp = null;
@@ -298,15 +302,39 @@ public final class KeyHook {
             if (Config.DEFAULT.equals(action)) replayDefault(app, key);
             else if (Config.GO_HOME.equals(action)) replayDefault(app, Config.HOME);
             else if (Config.CAMERA_360.equals(action)) AVMManager.INSTANCE.controlAVM();
-        } catch (InvocationTargetException e) {
-            note(app, "lỗi: " + e.getCause(), null);
         } catch (Throwable t) {
-            note(app, "lỗi: " + t, null);
+            note(app, "lỗi: " + (t instanceof InvocationTargetException ? t.getCause() : t), null);
+            say(app, Config.keyName(key) + " bị lỗi, xem Nhật ký trong AutoKey.");
         }
     }
 
+    /** Báo một dòng lên màn hình, kẻo bấm nút mà im re thì người lái tưởng nút hư. */
+    static void say(Context c, String message) {
+        Log.i(TAG, "báo: " + message);
+        try {
+            Toast toast = Toast.makeText(c, message, Toast.LENGTH_LONG);
+            try {
+                makeReadable(toast, c.getResources().getDisplayMetrics().heightPixels / 36f);
+            } catch (Throwable t) {
+                Log.w(TAG, "không chỉnh được dòng báo, để nguyên", t);
+            }
+            toast.show();
+        } catch (Throwable t) {
+            Log.w(TAG, "không báo được: " + message, t);
+        }
+    }
+
+    /** Chữ có sẵn nhỏ quá, đang lái liếc qua không đọc được. Máy có nhiều người dùng thì phải có cờ này ai cũng thấy. */
+    private static void makeReadable(Toast toast, float textSize) throws ReflectiveOperationException {
+        Object window = Toast.class.getMethod("getWindowParams").invoke(toast);
+        Field flags = WindowManager.LayoutParams.class.getField("privateFlags");
+        flags.setInt(window, flags.getInt(window) | 0x10); // PRIVATE_FLAG_SHOW_FOR_ALL_USERS
+        TextView words = toast.getView().findViewById(android.R.id.message);
+        words.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.max(textSize, words.getTextSize()));
+    }
+
     /** Mở app đã gán, nó đang hiện sẵn thì quay về app nằm ngay dưới nó. Hoặc về app trước. */
-    private static void switchApp(Context app, String line, String action) throws Exception {
+    private static void switchApp(Context app, String key, String line, String action) throws Exception {
         if (!canStartApp()) {
             note(app, line + " → đang lùi xe, không mở app", null);
             return;
@@ -319,13 +347,13 @@ public final class KeyHook {
             return;
         }
         int user = currentUser(); // hỏi một lần rồi dùng lại: mỗi lần hỏi là app mở chậm đi một chút
-        ComponentName name = previous ? null : component(app, action, user);
-        Tasks.Task back = previous ? back(action, user) : name == null ? null : back(name.getPackageName(), user);
+        Tasks.Task back = back(previous ? action : Config.appOf(action), user);
         if (back == null && previous) {
             note(app, line + " → chưa có app nào để về", null);
+            say(app, "Chưa có app nào để về");
         } else if (back == null) {
             note(app, line, action);
-            if (name != null) open(app, name, user);
+            if (!open(app, action, user)) say(app, "App gán cho " + Config.keyName(key) + " đã gỡ. Mở AutoKey chọn app khác.");
         } else if (back.home) {
             note(app, line, Config.GO_HOME);
             replayDefault(app, Config.HOME);
@@ -369,16 +397,12 @@ public final class KeyHook {
         }
     }
 
-    /** Màn hình cần mở của app đã gán, null nếu gán sai. */
-    static ComponentName component(Context context, String action, int user) {
+    /** Mở app đã gán. Trả về false nếu app đã gỡ: startActivityAsUser không mở được cũng im re, phải tự xem trước. */
+    static boolean open(Context context, String action, int user) throws ReflectiveOperationException {
         ActivityInfo entry = Config.entry(asUser(context, user).getPackageManager(), action);
-        return entry != null ? new ComponentName(entry.packageName, entry.name)
-                : ComponentName.unflattenFromString(action.substring(Config.APP_PREFIX.length()));
-    }
-
-    static void open(Context context, ComponentName name, int user) throws ReflectiveOperationException {
+        if (entry == null) return false;
         Intent i = Config.launcher();
-        i.setComponent(name);
+        i.setClassName(entry.packageName, entry.name);
         // Không hiệu ứng: chuyển từ app này sang app khác, Android trượt mất hơn nửa giây mới hiện trọn.
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
                 | Intent.FLAG_ACTIVITY_NO_ANIMATION);
@@ -388,6 +412,7 @@ public final class KeyHook {
         } catch (NoSuchMethodException e) {
             context.startActivity(i);
         }
+        return true;
     }
 
     /** Số hiệu người dùng đang ngồi trước màn hình: đầu máy ô tô có thể khác người dùng 0. */
@@ -411,9 +436,9 @@ public final class KeyHook {
     /** Để hỏi về app theo người dùng này: mỗi người cài app và đổi icon riêng. */
     private static Context asUser(Context app, int user) {
         if (handle(user).equals(Process.myUserHandle())) return app;
-        try {
+        try { // "android" thì khỏi nạp thêm gì, nên nhanh và lúc nào cũng có
             return (Context) Context.class.getMethod("createPackageContextAsUser", String.class, int.class, UserHandle.class)
-                    .invoke(app, app.getPackageName(), 0, handle(user));
+                    .invoke(app, "android", 0, handle(user));
         } catch (Exception e) {
             Log.w(TAG, "không hỏi được về app theo người dùng " + user, e);
             return app;
