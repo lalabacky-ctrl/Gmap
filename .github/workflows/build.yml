@@ -16,6 +16,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+          cache-dependency-path: pom.xml
 
       - name: Tạo khóa platform
         run: bash tools/tao-khoa-platform.sh tai
@@ -43,3 +44,18 @@ jobs:
           path: |
             AutoKey.apk
             phien-ban.json
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: test/don-vi/pom.xml
+
+      - name: Thử từng phần của mã
+        run: mvn -B -f test/don-vi test
