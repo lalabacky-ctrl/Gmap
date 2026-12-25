@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
  * Mỗi dòng gửi vào là một lệnh, trả lời "co" hay "khong":
  *   thay|1|chữ     chờ tới khi thấy đủ chừng này chỗ có chữ đó
  *   cham|2|chữ     chờ như trên rồi chạm vào chỗ thứ mấy
+ *   lai            chạm lại đúng chỗ vừa rồi, dù đang có gì phủ lên
  */
 public final class Tay {
     private static final long WAIT_MS = 15_000;
@@ -34,10 +35,11 @@ public final class Tay {
         connect();
         System.out.println("san sang");
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        Rect last = null;
         for (String line; (line = in.readLine()) != null; ) {
             String[] part = line.split("\\|", 3);
-            Rect place = find(Pattern.compile(part[2], Pattern.DOTALL), Integer.parseInt(part[1]));
-            if (place != null && part[0].equals("cham")) tap(place);
+            Rect place = part[0].equals("lai") ? last : find(Pattern.compile(part[2], Pattern.DOTALL), Integer.parseInt(part[1]));
+            if (place != null && !part[0].equals("thay")) tap(last = place);
             System.out.println(place != null ? "co" : "khong");
         }
         System.exit(0);

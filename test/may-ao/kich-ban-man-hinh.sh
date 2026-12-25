@@ -19,6 +19,7 @@ read -r -t 60 dong <&"${TAY[0]}"; [ "$dong" = "san sang" ] || { echo "Tay.java k
 hoi() { local dong=; echo "$1|$2|$3" >&"${TAY[1]}"; read -r -t 60 dong <&"${TAY[0]}"; [ "$dong" = co ]; }
 thay() { hoi thay 1 "$1"; }        # chữ (mẫu) phải hiện trên màn hình
 an() { hoi cham "${2:-1}" "$1"; }  # chạm vào chữ này, cái thứ mấy
+an_lai() { hoi lai; }              # chạm lại chỗ vừa rồi
 gia_tri() { $ADB shell settings get global "autokey_$1"; }
 dang_o() { $ADB shell dumpsys activity activities | grep -m1 mResumedActivity; }
 bam() { # nút, số lần, giữ (ms)
@@ -74,7 +75,7 @@ for n in "Rất nhanh 200" "Vừa 400" "Chậm 500" "Rất chậm 700" "Nhanh 30
   cham "Nhịp bấm: chọn $ten" $? "giá trị: $(gia_tri thoi_gian_cho)"
 done
 ! sap; cham "Tới đây chưa sập, chưa treo lần nào" $?
-$ADB shell logcat -c; an "Thử mở / tắt camera 360"; sleep 1; an "Thử mở / tắt camera 360"; sleep 1
+$ADB shell logcat -c; an "Thử mở / tắt camera 360"; sleep 1; an_lai; sleep 1 # camera phủ kín, chữ nằm dưới
 [ "$($ADB shell logcat -d -v brief -s FakeCar | grep -oE 'camera 360 (mo|tat)' | tr '\n' ' ')" = "camera 360 mo camera 360 tat " ]
 cham "Thử mở / tắt camera 360: mở rồi tắt" $? "$($ADB shell logcat -d -v brief -s FakeCar | tail -2)"
 an "Nhật ký" && thay "Bấm nút trên vô lăng là hiện thêm ngay ở đây."; cham "Mở Nhật ký" $?
