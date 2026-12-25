@@ -79,6 +79,8 @@ $ADB shell logcat -c; an "Thử mở / tắt camera 360"; sleep 1; an "Thử m�
 cham "Thử mở / tắt camera 360: mở rồi tắt" $? "$($ADB shell logcat -d -v brief -s FakeCar | tail -2)"
 an "Nhật ký" && thay "Bấm nút trên vô lăng là hiện thêm ngay ở đây."; cham "Mở Nhật ký" $?
 bam $MODE 3; thay ".*Nút MODE bấm 3 lần → Như xe.*Nút MODE nhấn.*"; cham "Đang xem nhật ký mà bấm nút: hiện thêm ngay, có cả lúc nhấn nhả" $?
+an "Đóng" && an "Cài đặt" && an "Thông tin" && thay "Tống Thanh Tâm . Lê Trung Lực" && thay "Hội chủ xe Coolray Geely Culy hội"
+cham "Mở Thông tin: có tên chủ sở hữu và nhóm Zalo" $?
 an "Đóng" && an "Cài đặt" && an "Cập nhật" && thay "Đang chạy bản [0-9]+.*|Có bản mới [0-9]+|Không hỏi được GitHub.*"
 cham "Mở Cập nhật: có bản đang chạy, bản mới hoặc lý do chưa hỏi được" $?
 an "Đóng" && thay "Nút GELLY"; cham "Đóng hộp Cập nhật" $?

@@ -9,6 +9,9 @@ Chọn được một app tự mở lúc máy lên. Có bản mới thì AutoKey
 
 **Chưa thử trên xe thật.** Đã chạy thử trên máy ảo Android 9 với "xe giả".
 
+**Chủ sở hữu và phát triển:** Tống Thanh Tâm + Lê Trung Lực. **Nhóm Zalo:** Hội chủ xe Coolray Geely Culy hội.
+Trong app xem ở **Cài đặt** → **Thông tin**.
+
 ## Một file APK
 
 `AutoKey.apk` là AutoKeyServer (app hệ thống nhận phím vô lăng của xe) đã vá trong

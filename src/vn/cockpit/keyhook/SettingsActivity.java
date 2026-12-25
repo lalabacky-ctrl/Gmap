@@ -533,7 +533,27 @@ public class SettingsActivity extends Activity {
                 if (!connected) KeyHook.say(getApplicationContext(), "Phần xử lý phím chưa chạy");
             }
         });
+        choice(list, "Thông tin", "›", false, GHOST, new View.OnClickListener() {
+            @Override public void onClick(View v) { showAbout(dialog); }
+        });
         show(dialog, "Cài đặt", scrolling(list), 560, null);
+    }
+
+    /** App của ai, hỏi han ở đâu. */
+    private void showAbout(Dialog dialog) {
+        LinearLayout box = column();
+        fact(box, "Chủ sở hữu và phát triển", "Tống Thanh Tâm + Lê Trung Lực");
+        fact(box, "Nhóm Zalo", "Hội chủ xe Coolray Geely Culy hội");
+        fact(box, "Phiên bản", String.valueOf(Config.version(this)));
+        show(dialog, "Thông tin", scrolling(box), 560, null);
+    }
+
+    private void fact(LinearLayout box, String name, String value) {
+        TextView above = text(box, 15, MUTED), below = text(box, 22, TEXT);
+        above.setText(name);
+        above.setPadding(px(18), px(4), px(18), px(3));
+        below.setText(value);
+        below.setPadding(px(18), 0, px(18), px(16));
     }
 
     private void chooseWindow(final Dialog dialog) {

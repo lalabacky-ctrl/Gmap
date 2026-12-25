@@ -739,7 +739,7 @@ public class FlowTest {
         tap(root, "Cài đặt");
         List<String> all = texts(dialog());
         assertEquals(Arrays.asList("Cài đặt", "Nhịp bấm", "Nhanh  ›", "Cập nhật", "Bản " + Config.version(app) + "  ›",
-                "Nhật ký", "›", "Thử mở / tắt camera 360", "", "Đóng"), all);
+                "Nhật ký", "›", "Thử mở / tắt camera 360", "", "Thông tin", "›", "Đóng"), all);
         tap(dialog(), "Thử mở / tắt camera 360"); // phần phím chưa chạy thì phải nói
         assertEquals("Phần xử lý phím chưa chạy", ShadowToast.getTextOfLatestToast());
         assertFalse(KeyHook.init(app));
@@ -748,6 +748,13 @@ public class FlowTest {
         tap(dialog(), "Thử mở / tắt camera 360"); idle(10);
         assertEquals(Arrays.asList("avm"), Calls.LOG);
         assertNull(ShadowToast.getLatestToast());
+    }
+
+    @Test public void aboutBoxNamesTheOwnersAndTheirGroup() {
+        tap(open("Cài đặt").getWindow().getDecorView(), "Cài đặt");
+        tap(dialog(), "Thông tin");
+        assertEquals(Arrays.asList("Thông tin", "Chủ sở hữu và phát triển", "Tống Thanh Tâm + Lê Trung Lực",
+                "Nhóm Zalo", "Hội chủ xe Coolray Geely Culy hội", "Phiên bản", "" + Config.version(app), "Đóng"), texts(dialog()));
     }
 
     @Test public void rhythmIsPickedFromAList() {
