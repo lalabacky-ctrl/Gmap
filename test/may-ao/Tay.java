@@ -1,9 +1,11 @@
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.UiAutomation;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -47,13 +49,27 @@ public final class Tay {
         connection = shell.getConstructor().newInstance();
         shell.getMethod("connect").invoke(connection);
         ui = (UiAutomation) shell.getMethod("getUiAutomation").invoke(connection);
+        // Xin xem được mọi cửa sổ: thiếu cờ này thì hộp vừa đóng, Android có khi chục giây chưa biết màn hình nào đang ở trên.
+        AccessibilityServiceInfo info = ui.getServiceInfo();
+        info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+        ui.setServiceInfo(info);
+    }
+
+    /** Cửa sổ đang nhận chạm, null nếu Android chưa đưa ra. */
+    private static AccessibilityNodeInfo root() {
+        ui.setServiceInfo(ui.getServiceInfo()); // quên hết những gì đã nhớ, kẻo đọc trúng chữ cũ
+        for (AccessibilityWindowInfo window : ui.getWindows()) {
+            AccessibilityNodeInfo root = window.isFocused() ? window.getRoot() : null;
+            if (root != null) return root;
+        }
+        return ui.getRootInActiveWindow();
     }
 
     /** Chỗ thứ mấy trên màn hình có chữ này, chờ một lúc mà không thấy thì null. */
     private static Rect find(Pattern words, int count) throws ReflectiveOperationException {
         long start = SystemClock.uptimeMillis(), seen = start;
         for (long now = start; now - start < WAIT_MS; now = SystemClock.uptimeMillis()) {
-            AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+            AccessibilityNodeInfo root = root();
             if (root != null) {
                 seen = now;
                 List<Rect> found = new ArrayList<>();
