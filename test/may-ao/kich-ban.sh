@@ -95,7 +95,7 @@ thu "GELLY bấm 2 lần: mở Đồng hồ" $GELLY 2 80 120 com.android.deskclo
 thu "GELLY bấm 1 lần: về màn hình chính" $GELLY 1 80 120 $NHA "GELLY bấm 1 lần"
 CHEN="cmd activity broadcast -a test.fakecar.KEY --ei prop $MODE --ei clicks 2 --ei hold 80 --ei gap 120 >/dev/null;"
 thu "GELLY bấm 3 lần, MODE bấm 2 lần chen vào: nút nào đếm riêng nút nấy" $GELLY 3 80 120 com.android.calculator2 "GELLY bấm 3 lần" "GELLY bấm [12] lần|MODE bấm 1 lần"
-thu "Chen như vậy lần nữa: camera 360 bật rồi tắt đủ hai lượt" $GELLY 3 80 120 com.android.calculator2 "camera 360 tat" "camera 360 mo"
+thu "Chen như vậy lần nữa: MODE vẫn đếm đủ 2 lần" $GELLY 3 80 120 com.android.calculator2 "MODE bấm 2 lần → cam360" "GELLY bấm [12] lần|MODE bấm 1 lần"
 CHEN=; gan mode 1 man_hinh_chinh; gan mode 2 -
 thu "MODE gán về màn hình chính" $MODE 1 80 120 $NHA "MODE bấm 1 lần → man_hinh_chinh" "$DOI_NGUON"
 gan mode 1 $APP_CALC

@@ -1,6 +1,6 @@
 {
-  "versionCode": 2026122502,
+  "versionCode": 2026122503,
   "size": 5668104,
-  "sha256": "fa63254c98b2703cf86793594a788ad69741eb3b82bf6ef27d379c2060a5dcaf",
-  "news": "Gán app gọn hơn: chạm ô rồi chạm app là xong. Bấm nút hay chạm lố tay không bị dính việc khác. Thêm mục Thông tin trong Cài đặt."
+  "sha256": "4483c05e27a47788bee871567a779816a66486f292f3c085bed05743914ee0f7",
+  "news": "Đang xem camera 360 mà bấm mở app hay về màn hình chính thì camera tự tắt, không còn che app."
 }
