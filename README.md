@@ -173,8 +173,9 @@ Giả lập phải dùng khóa platform của AOSP thì mới cài được. M�
 đẩy mã lên.
 
 Chấm tự động trên máy ảo: cài thêm hai app nhạc giả, một cái đóng vai YouTube (có hai icon để thử đổi icon), một cái đóng vai
-app theo xe, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY, `kich-ban-nhac.sh` thử nút nhạc, `kich-ban-may-len.sh`
-khởi động lại máy ảo để thử ô "Lúc máy lên":
+app theo xe, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY, cả lúc đang lùi xe. `kich-ban-nhac.sh` thử nút nhạc.
+`kich-ban-man-hinh.sh` chạm từng ô, từng mục trên màn hình AutoKey như người dùng. `kich-ban-may-len.sh` khởi động lại máy ảo
+để thử ô "Lúc máy lên":
 
 ```
 adb root
@@ -184,11 +185,12 @@ adb install -r app-nhac-gia/test.youtube.apk
 adb install -r app-nhac-gia/com.flyme.auto.testmusic.apk
 bash test/may-ao/kich-ban.sh
 bash test/may-ao/kich-ban-nhac.sh
+bash test/may-ao/kich-ban-man-hinh.sh
 bash test/may-ao/kich-ban-may-len.sh
 ```
 
-`kich-ban-cap-nhat.sh` thử tự cập nhật, với hai bản cũ / mới và một GitHub giả chạy trên máy tính. Máy ảo phải mở với
-`-writable-system`:
+`kich-ban-cap-nhat.sh` thử tự cập nhật, với hai bản cũ / mới và một GitHub giả chạy trên máy tính: lúc suôn sẻ, và lúc mất mạng,
+đứt giữa chừng, máy hết chỗ, giờ sai, file ký lạ. Máy ảo phải mở với `-writable-system`:
 
 ```
 bash test/may-ao/cap-nhat/build.sh cap-nhat-gia keys/platform.p12

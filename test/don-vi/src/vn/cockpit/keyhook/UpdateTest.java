@@ -521,7 +521,7 @@ public class UpdateTest {
         FlowTest.dialog();
         Update.check(app, null); settle();
         text = FlowTest.texts(FlowTest.dialog()).toString();
-        assertTrue(text, text.contains("Không hỏi được GitHub, xem lại mạng và giờ trên máy."));
+        assertTrue(text, text.contains("Không hỏi được GitHub, xem lại mạng, giờ và chỗ trống trên máy."));
     }
 
     /** Android hết chỗ nhận việc hẹn giờ. */

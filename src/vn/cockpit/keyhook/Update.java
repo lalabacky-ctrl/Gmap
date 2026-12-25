@@ -285,7 +285,7 @@ final class Update {
             rest(c, Step.NEWEST, null);
             return true;
         } catch (IOException | JSONException e) {
-            rest(c, Step.UNKNOWN, "Không hỏi được GitHub, xem lại mạng và giờ trên máy.\n" + reason(e));
+            rest(c, Step.UNKNOWN, "Không hỏi được GitHub, xem lại mạng, giờ và chỗ trống trên máy.\n" + reason(e));
             return false;
         }
     }
@@ -301,7 +301,7 @@ final class Update {
             return true;
         } catch (IOException e) {
             if (!part.delete()) Log.w(TAG, "không xóa được " + part);
-            rest(c, Step.UNKNOWN, "Chưa tải được, lát nữa thử lại.\n" + reason(e));
+            rest(c, Step.UNKNOWN, "Chưa tải được, xem lại mạng và chỗ trống trên máy.\n" + reason(e));
             return false;
         }
     }

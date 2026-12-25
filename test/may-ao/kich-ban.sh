@@ -7,6 +7,7 @@ ADB=$ANDROID_HOME/platform-tools/adb
 $ADB shell "setprop ctl.stop goldfish-logcat" || echo "Chưa có quyền root: chạy adb root trước, không thì chấm có thể sai"
 APP=com.flyme.auto.keyserver
 MODE=1090719744; GELLY=1090719232
+CAN_SO=289408001 # tín hiệu cần số: xe giả gửi 1 rồi 2, dừng ở 2 là số lùi. Khởi động lại phần phím mới hết lùi
 APP_CALC="app:com.android.calculator2/com.android.calculator2.Calculator"
 APP_CLOCK="app:com.android.deskclock/com.android.deskclock.DeskClock"
 ICON=test.youtube/test.nhac.Icon # app giả có hai icon: Icon1 đang bật, Icon2 đang tắt
@@ -19,9 +20,10 @@ gan() { # nút, số lần, việc (- là bỏ gán)
 }
 
 # Bấm nút khi đang ở app Cài đặt. Muốn thử lúc đang ở app khác thì đặt lệnh mở nó vào DANG_O.
+# Muốn bấm chen thêm nút khác cùng lúc thì đặt lệnh bấm vào CHEN.
 thu() { # tên, nút, số lần bấm, giữ (ms), nghỉ giữa hai lần (ms), app phải hiện, chuỗi phải có trong log, chuỗi không được có
   $ADB shell "cmd activity start-activity -W -a android.settings.SETTINGS >/dev/null 2>&1; $DANG_O sleep 1; logcat -c
-    cmd activity broadcast -a test.fakecar.KEY --ei prop $2 --ei clicks $3 --ei hold $4 --ei gap $5 >/dev/null; sleep $CHO"
+    cmd activity broadcast -a test.fakecar.KEY --ei prop $2 --ei clicks $3 --ei hold $4 --ei gap $5 >/dev/null; $CHEN sleep $CHO"
   local dang_o log loi=""
   dang_o=$($ADB shell dumpsys activity activities | grep -m1 mResumedActivity)
   log=$($ADB logcat -d -v brief)
@@ -67,7 +69,7 @@ VE_NHA="cmd activity start-activity -W -a android.intent.action.MAIN -c android.
 DONG_HET='cmd activity stack list | while read a b c; do
   case "$a$c" in Stack*) id=${b#id=};; configuration=*mActivityType=standard*) echo $id;; esac
 done | while read id; do cmd activity stack remove $id </dev/null; done >/dev/null 2>&1;'
-DANG_O=
+DANG_O=; CHEN=
 
 for k in mode home; do for n in 1 2 3 giu; do gan $k $n -; done; done
 $ADB shell settings delete global autokey_khoi_dong >/dev/null
@@ -78,6 +80,12 @@ thu "MODE gán 2 lần = camera, bấm 1 lần: đổi nguồn âm như xe" $MOD
 thu "MODE bấm 2 lần: mở camera 360, không đổi nguồn âm" $MODE 2 80 120 $SET "camera 360 mo" "$DOI_NGUON"
 thu "MODE bấm 2 lần nữa: tắt camera 360" $MODE 2 80 120 $SET "camera 360 tat" "$DOI_NGUON"
 thu "MODE bấm 2 lần cách nhau 1,2 giây: tính là hai lần bấm đơn" $MODE 2 80 1200 $SET "$DOI_NGUON" $CAMERA
+$ADB shell settings put global autokey_thoi_gian_cho 700
+thu "Nhịp bấm Rất chậm, hai cái cách nhau 0,6 giây: tính là 2 lần" $MODE 2 80 600 $SET "camera 360 mo" "$DOI_NGUON"
+$ADB shell settings put global autokey_thoi_gian_cho 200
+thu "Nhịp bấm Rất nhanh, hai cái cách nhau 0,4 giây: tính là hai lần bấm đơn" $MODE 2 80 400 $SET "$DOI_NGUON" $CAMERA
+thu "Nhịp bấm Rất nhanh, bấm liền hai cái: tính là 2 lần" $MODE 2 60 80 $SET "camera 360 tat" "$DOI_NGUON"
+$ADB shell settings delete global autokey_thoi_gian_cho >/dev/null
 thu "MODE lỡ tay bấm 3 lần: chỉ mở camera 360, cái dư bỏ qua" $MODE 3 80 120 $SET "camera 360 mo" "$DOI_NGUON"
 thu "MODE lỡ tay bấm 4 lần: chỉ tắt camera 360, hai cái dư bỏ qua" $MODE 4 80 120 $SET "camera 360 tat" "$DOI_NGUON|camera 360 mo"
 thu "MODE giữ 1,5 giây: không làm gì, như xe" $MODE 1 1500 120 $SET "giữ lâu → không làm gì" "$DOI_NGUON|$CAMERA"
@@ -85,7 +93,12 @@ gan home 2 $APP_CLOCK; gan home 3 $APP_CALC
 thu "GELLY bấm 3 lần: mở Máy tính" $GELLY 3 80 120 com.android.calculator2 "GELLY bấm 3 lần"
 thu "GELLY bấm 2 lần: mở Đồng hồ" $GELLY 2 80 120 com.android.deskclock "GELLY bấm 2 lần"
 thu "GELLY bấm 1 lần: về màn hình chính" $GELLY 1 80 120 $NHA "GELLY bấm 1 lần"
-gan mode 1 $APP_CALC; gan mode 2 -
+CHEN="cmd activity broadcast -a test.fakecar.KEY --ei prop $MODE --ei clicks 2 --ei hold 80 --ei gap 120 >/dev/null;"
+thu "GELLY bấm 3 lần, MODE bấm 2 lần chen vào: nút nào đếm riêng nút nấy" $GELLY 3 80 120 com.android.calculator2 "GELLY bấm 3 lần" "GELLY bấm [12] lần|MODE bấm 1 lần"
+thu "Chen như vậy lần nữa: camera 360 bật rồi tắt đủ hai lượt" $GELLY 3 80 120 com.android.calculator2 "camera 360 tat" "camera 360 mo"
+CHEN=; gan mode 1 man_hinh_chinh; gan mode 2 -
+thu "MODE gán về màn hình chính" $MODE 1 80 120 $NHA "MODE bấm 1 lần → man_hinh_chinh" "$DOI_NGUON"
+gan mode 1 $APP_CALC
 thu "MODE chỉ gán 1 lần = Máy tính: mở ngay" $MODE 1 80 120 com.android.calculator2 "MODE bấm 1 lần"
 thu "App hiện ra liền, không chạy hiệu ứng chuyển cảnh" $MODE 1 80 120 com.android.calculator2 "START u0 .*flg=0x10210000 cmp=com.android.calculator2"
 DANG_O=$MO_CALC
@@ -126,7 +139,13 @@ doi_icon 1 2
 thu "App đã gán đổi lại icon cũ: vẫn mở app đó" $MODE 1 80 120 test.youtube "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
 gan mode 1 khong
 thu "MODE gán không làm gì: đứng yên" $MODE 1 80 120 $SET "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
-gan mode 1 $APP_CALC; may_len
+gan mode 1 $APP_CALC; gan mode 2 app_truoc; gan home giu cam360
+$ADB shell "cmd activity broadcast -a test.fakecar.KEY --ei prop $CAN_SO --ei clicks 1 >/dev/null"
+thu "Đang lùi mà camera 360 chưa hiện: nút vẫn mở app như xe" $MODE 1 80 120 $CALC "MODE bấm 1 lần → app:$CALC"
+thu "Đang lùi: giữ GELLY vẫn mở được camera 360" $GELLY 1 1000 120 $SET "camera 360 mo"
+thu "Đang lùi nhìn camera 360, bấm nút mở app: không mở gì đè lên" $MODE 1 80 120 $SET "đang lùi xe, không mở app" "START u0 .*$CALC"
+thu "Đang lùi nhìn camera 360, bấm về app trước: đứng yên" $MODE 2 80 120 $SET "đang lùi xe, không mở app" "→ ve:|camera 360 tat"
+gan mode 2 -; gan home giu -; may_len
 thu "Máy vừa lên, chưa mở AutoKey: nút chạy ngay" $MODE 1 80 120 com.android.calculator2 "MODE bấm 1 lần"
 gan mode 1 $APP_CLOCK
 $ADB shell "input keyevent HOME; sleep 2; am kill com.android.deskclock"; may_len

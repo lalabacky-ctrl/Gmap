@@ -1,7 +1,6 @@
 package vn.cockpit.keyhook;
 
 import android.content.ComponentName;
-import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
