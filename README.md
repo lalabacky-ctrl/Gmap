@@ -7,7 +7,7 @@ Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳn
 
 Chọn được một app tự mở lúc máy lên. Có bản mới thì AutoKey tự tải, tự cài.
 
-**Chưa thử trên xe thật.** Đã chạy thử trên máy ảo Android 9 với "xe giả".
+**Mới chạy trên một xe thật** (bản `2026122502`). Mỗi bản đều chạy thử trên máy ảo Android 9 với "xe giả".
 
 **Chủ sở hữu và phát triển:** Tống Thanh Tâm + Lê Trung Lực. **Nhóm Zalo:** Hội chủ xe Coolray Geely Culy hội.
 Trong app xem ở **Cài đặt** → **Thông tin**.
@@ -57,6 +57,7 @@ hay giữ nút cũng vậy, miễn nút đó gán một app.
 - App vừa mở thì chờ 1 giây (app chưa chạy sẵn: 3 giây) rồi mới bấm lại được. Nhờ vậy lỡ tay bấm liền hai cái, hay thấy
   app lên chậm mà bấm thêm, thì nó không bật ngược lại.
 - App đang thu nhỏ trên góc, đang chia đôi màn hình, hoặc bị camera 360 phủ lên thì bấm là mở app đó ra, không quay về.
+- Đang xem camera 360 mà bấm mở app hay về màn hình chính thì camera tự tắt. Đang lùi xe thì camera giữ nguyên.
 
 ## Giữ nút
 

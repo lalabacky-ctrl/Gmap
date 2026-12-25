@@ -1217,7 +1217,7 @@ public class FlowTest {
         set("mode", 1, MAPS);
         showing(full(9, M), full(5, "ban.do"), home(1));
         com.flyme.auto.keyserver.manager.AVMManager.shown = true;
-        assertEquals("mở " + M, press());
+        assertEquals("mở " + M + "avm", press());
         idle(5000);
         com.flyme.auto.keyserver.manager.AVMManager.shown = false;
         com.flyme.auto.keyserver.manager.AVMManager.sdk = 1;
@@ -1225,6 +1225,37 @@ public class FlowTest {
         idle(5000);
         com.flyme.auto.keyserver.manager.AVMManager.sdk = 0;
         assertEquals("về 5", press());
+    }
+
+    @Test public void openingAnAppOrGoingHomeClosesTheCameraOnTop() throws Exception {
+        set("mode", 1, MAPS); set("mode", 2, "man_hinh_chinh"); set("home", 2, "cam360");
+        showing(home(1));
+        com.flyme.auto.keyserver.manager.AVMManager.shown = true;
+        click("mode"); idle(5000);
+        assertNotNull(shadowOf(app).getNextStartedActivity());
+        assertEquals(Arrays.asList("avm"), Calls.LOG);
+        Calls.LOG.clear();
+        click("mode"); click("mode"); idle(5000);
+        assertEquals(Arrays.asList("home:1", "avm"), Calls.LOG);
+        Calls.LOG.clear();
+        click("home"); idle(5000); // như xe, vì GELLY có gán ô khác
+        assertEquals(Arrays.asList("home:1", "avm"), Calls.LOG);
+        Calls.LOG.clear();
+        Calls.canStart = false; // đang lùi: phải thấy camera
+        click("home"); idle(5000);
+        assertEquals(Arrays.asList("home:1"), Calls.LOG);
+        Calls.LOG.clear();
+        Calls.canStart = true;
+        com.flyme.auto.keyserver.manager.AVMManager.shown = false; // camera tắt sẵn thì không được bật lên
+        click("mode"); idle(5000); click("home"); idle(5000);
+        assertEquals(Arrays.asList("home:1"), Calls.LOG);
+    }
+
+    @Test public void missingAppLeavesTheCameraOn() {
+        set("mode", 1, "app:khong.co/khong.co.App");
+        com.flyme.auto.keyserver.manager.AVMManager.shown = true;
+        click("mode"); idle(5000);
+        assertTrue(Calls.LOG.toString(), Calls.LOG.isEmpty());
     }
 
     @Test public void reversingBlocksBothWaysAndSaysSo() throws Exception {

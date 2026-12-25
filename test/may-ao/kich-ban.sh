@@ -126,8 +126,14 @@ gan mode giu -; gan home giu cam360; DANG_O=
 thu "GELLY chỉ gán giữ, bấm ngắn: về màn hình chính như xe" $GELLY 1 80 120 $NHA "GELLY bấm 1 lần → mac_dinh" $CAMERA
 thu "GELLY giữ: mở camera 360" $GELLY 1 1000 120 $SET "camera 360 mo" "GELLY bấm"
 DANG_O=$MO_CALC
-thu "Camera 360 đang phủ lên app, bấm nút của app: app vẫn ở đó" $MODE 1 80 120 $CALC "MODE bấm 1 lần → app:$CALC" "→ ve:"
+thu "Camera 360 đang phủ lên app, bấm nút của app: tắt camera, app vẫn ở đó" $MODE 1 80 120 $CALC "camera 360 tat" "→ ve:|camera 360 mo"
 DANG_O=
+thu "Camera đã tắt, bấm mở app: không bật camera lên" $MODE 1 80 120 $CALC "MODE bấm 1 lần → app:$CALC" "camera 360"
+thu "GELLY giữ: mở lại camera 360" $GELLY 1 1000 120 $SET "camera 360 mo"
+thu "Đang xem camera 360, bấm mở app khác: tắt camera, app hiện ra" $MODE 1 80 120 $CALC "camera 360 tat" "camera 360 mo"
+thu "GELLY giữ lần nữa: mở camera 360" $GELLY 1 1000 120 $SET "camera 360 mo"
+thu "Đang xem camera 360, bấm về màn hình chính: tắt camera" $GELLY 1 80 120 $NHA "camera 360 tat" "camera 360 mo"
+thu "Bật camera 360 để tắt bằng nút" $GELLY 1 1000 120 $SET "camera 360 mo"
 thu "GELLY giữ lần nữa: tắt camera 360" $GELLY 1 1000 120 $SET "camera 360 tat"
 gan home giu -
 gan mode 1 app:khong.co/khong.co.App

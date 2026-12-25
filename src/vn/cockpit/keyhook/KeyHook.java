@@ -353,7 +353,8 @@ public final class KeyHook {
             say(app, "Chưa có app nào để về");
         } else if (back == null) {
             note(app, line, action);
-            if (!open(app, action, user)) say(app, "App gán cho " + Config.keyName(key) + " đã gỡ. Mở AutoKey chọn app khác.");
+            if (open(app, action, user)) uncover();
+            else say(app, "App gán cho " + Config.keyName(key) + " đã gỡ. Mở AutoKey chọn app khác.");
         } else if (back.home) {
             note(app, line, Config.GO_HOME);
             replayDefault(app, Config.HOME);
@@ -394,6 +395,20 @@ public final class KeyHook {
         } else {
             Startup.cancel();
             new HomeKeyHandler().onDisposeDefault(context, PRESS);
+            uncover();
+        }
+    }
+
+    /**
+     * Tắt camera 360 đang phủ lên thứ vừa mở, kẻo bấm nút mà màn hình đứng im. Đang lùi thì để yên cho người lái nhìn.
+     *
+     * Xe chỉ có một lệnh vừa bật vừa tắt, nên phải hỏi thẳng camera đang mở mới gọi.
+     */
+    private static void uncover() {
+        try {
+            if (AVMManager.INSTANCE.isInAvmFullScreen() && canStartApp()) AVMManager.INSTANCE.controlAVM();
+        } catch (Throwable t) {
+            Log.w(TAG, "không tắt được camera 360", t);
         }
     }
 
