@@ -1,6 +1,6 @@
 {
-  "versionCode": 2026122403,
-  "size": 5664008,
-  "sha256": "48d701b8c2110ebc6d050505cc721e3a59590a4deba06f1d4d6eae889d00909b",
-  "news": "Thêm việc “Về app trước” để gán cho nút. App tự tải và tự cài bản mới."
+  "versionCode": 2026122501,
+  "size": 5668104,
+  "sha256": "a2dd495778e04bcf6e5456ae26be932e1c5a18f1f965cd63d9e573802e983af7",
+  "news": "Gán app gọn hơn: chạm ô rồi chạm app là xong. Bấm nút hay chạm lố tay không bị dính việc khác."
 }
