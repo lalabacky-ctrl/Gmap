@@ -99,6 +99,83 @@ public class FlowTest {
         assertTrue(Calls.LOG.isEmpty());
     }
 
+    @Test public void voiceKeyIsLeftToTheCarUntilAssigned() {
+        click("voice"); idle(2000);
+        assertEquals(Arrays.asList(false, false), claims);
+        set("mode", 1, MAPS); set("home", 2, "cam360"); // gán nút khác không đụng tới nút trò chuyện
+        click("voice"); idle(2000);
+        assertEquals(Arrays.asList(false, false, false, false), claims);
+        assertTrue(Calls.LOG.isEmpty());
+    }
+
+    @Test public void voiceKeyOpensItsAppAtOnce() {
+        set("voice", 1, MAPS);
+        event("voice", 1);
+        assertEquals("com.example.maps", shadowOf(app).getNextStartedActivity().getComponent().getPackageName());
+        event("voice", 2); idle(3000);
+        assertNull(shadowOf(app).getNextStartedActivity());
+        assertTrue(Calls.LOG.isEmpty());
+        assertTrue(Config.apps(app).contains(MAPS)); // được nạp sẵn như app của nút khác
+    }
+
+    @Test public void voiceKeyStillCallsTheCarAssistant() {
+        set("voice", 2, MAPS);
+        click("voice"); idle(2000);
+        assertEquals("bấm ngắn", Arrays.asList("voice:1", "voice:2"), Calls.LOG);
+        Calls.LOG.clear();
+        event("voice", 1); idle(1500); event("voice", 2); idle(2000);
+        assertEquals("giữ lâu", Arrays.asList("voice:giu"), Calls.LOG);
+        assertNull(shadowOf(app).getNextStartedActivity());
+        click("voice"); click("voice"); idle(2000);
+        assertNotNull(shadowOf(app).getNextStartedActivity());
+    }
+
+    @Test public void voiceKeyHoldCanBeAssignedAlone() {
+        set("voice", 0, MAPS);
+        click("voice"); idle(2000);
+        assertEquals(Arrays.asList("voice:1", "voice:2"), Calls.LOG);
+        event("voice", 1); idle(700);
+        assertNotNull(shadowOf(app).getNextStartedActivity());
+        idle(1000); event("voice", 2); idle(2000);
+        assertEquals(2, Calls.LOG.size());
+    }
+
+    @Test public void holdCanKeepTheCarAssistant() {
+        set("voice", 1, MAPS); set("voice", 0, "mac_dinh");
+        event("voice", 1); idle(1500); event("voice", 2); idle(2000);
+        assertEquals(Arrays.asList("voice:1", "voice:2"), Calls.LOG);
+        assertNull(shadowOf(app).getNextStartedActivity());
+        click("voice"); idle(1000);
+        assertNotNull(shadowOf(app).getNextStartedActivity());
+    }
+
+    @Test public void voiceKeyIsLeftToTheCarDuringACall() throws Exception {
+        set("voice", 1, MAPS); set("mode", 1, "cam360"); watched();
+        org.robolectric.shadows.ShadowTelecomManager phone = shadowOf(app.getSystemService(android.telecom.TelecomManager.class));
+        phone.setIsInCall(true);
+        event("voice", 1);
+        phone.setIsInCall(false); // cúp máy lúc còn giữ nút: nhả cũng phải về xe
+        event("voice", 2);
+        assertEquals(Arrays.asList(false, false), claims);
+        flushLog();
+        assertTrue(Config.readLog(app), Config.readLog(app).contains("Nút trò chuyện nhấn — để xe xử lý (đang gọi điện)"));
+        assertNull(shadowOf(app).getNextStartedActivity());
+        event("voice", 1);
+        phone.setIsInCall(true); // có cuộc gọi lúc còn giữ nút: nhả vẫn về mình
+        event("voice", 2);
+        event("mode", 1); // nút khác không bị cuộc gọi chặn
+        assertEquals(Arrays.asList(false, false, true, true, true), claims);
+        assertNotNull(shadowOf(app).getNextStartedActivity());
+        assertEquals(Arrays.asList("avm"), Calls.LOG);
+    }
+
+    @Test public void voiceKeyDoesNotOpenAppsWhileReversing() {
+        Calls.canStart = false;
+        set("voice", 1, MAPS);
+        click("voice"); idle(2000);
+        assertNull(shadowOf(app).getNextStartedActivity());
+    }
+
     @Test public void doublePressOpensCameraOnlyOnce() {
         Config.set(app, "mode", 2, "cam360");
         click("mode"); click("mode"); idle(2000);

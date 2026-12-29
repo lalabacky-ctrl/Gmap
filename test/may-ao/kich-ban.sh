@@ -6,7 +6,7 @@ ADB=$ANDROID_HOME/platform-tools/adb
 # Máy ảo có sẵn một tiến trình đọc nhật ký liên tục, nó làm "logcat -c" chừa lại 3 giây cuối nên chấm sai. Tắt nó đi.
 $ADB shell "setprop ctl.stop goldfish-logcat" || echo "Chưa có quyền root: chạy adb root trước, không thì chấm có thể sai"
 APP=com.flyme.auto.keyserver
-MODE=1090719744; GELLY=1090719232
+MODE=1090719744; GELLY=1090719232; NOI=1090651392 # NOI là nút trò chuyện
 CAN_SO=289408001 # tín hiệu cần số: xe giả gửi 1 rồi 2, dừng ở 2 là số lùi. Khởi động lại phần phím mới hết lùi
 APP_CALC="app:com.android.calculator2/com.android.calculator2.Calculator"
 APP_CLOCK="app:com.android.deskclock/com.android.deskclock.DeskClock"
@@ -62,6 +62,7 @@ nap_san() { # tên, gói, app phải được nạp sẵn phía sau không (co /
 
 DOI_NGUON="onRelease短按逻辑"    # việc gốc của MODE: đổi nguồn âm
 CAMERA="controlAVM"
+TRO_LY="sendVoiceBroadcast, action:"  # việc gốc của nút trò chuyện: gọi trợ lý xe
 SET=com.android.settings; NHA=com.android.launcher3; CALC=com.android.calculator2; CLOCK=com.android.deskclock
 MO_CALC="cmd activity start-activity -W -n $CALC/.Calculator >/dev/null 2>&1;"
 VE_NHA="cmd activity start-activity -W -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1;"
@@ -71,7 +72,7 @@ DONG_HET='cmd activity stack list | while read a b c; do
 done | while read id; do cmd activity stack remove $id </dev/null; done >/dev/null 2>&1;'
 DANG_O=; CHEN=
 
-for k in mode home; do for n in 1 2 3 giu; do gan $k $n -; done; done
+for k in mode home voice; do for n in 1 2 3 giu; do gan $k $n -; done; done
 $ADB shell settings delete global autokey_khoi_dong >/dev/null
 thu "GELLY chưa gán, bấm 1 lần: về màn hình chính như xe" $GELLY 1 80 120 $NHA "GELLY nhấn — để xe xử lý"
 thu "MODE chưa gán, bấm 1 lần: đổi nguồn âm như xe" $MODE 1 80 120 $SET "$DOI_NGUON"
@@ -145,13 +146,28 @@ doi_icon 1 2
 thu "App đã gán đổi lại icon cũ: vẫn mở app đó" $MODE 1 80 120 test.youtube "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
 gan mode 1 khong
 thu "MODE gán không làm gì: đứng yên" $MODE 1 80 120 $SET "MODE bấm 1 lần" "$DOI_NGUON|$CAMERA"
+thu "Nút trò chuyện chưa gán: gọi trợ lý xe" $NOI 1 80 120 $SET "$TRO_LY" "$CAMERA|$DOI_NGUON"
+thu "Nút trò chuyện chưa gán, giữ lâu: cũng là việc của xe" $NOI 1 1500 120 $SET "handleLongPress"
+gan voice 1 $APP_CALC
+thu "Nút trò chuyện gán Máy tính: mở app, không gọi trợ lý" $NOI 1 80 120 $CALC "Nút trò chuyện bấm 1 lần → app:$CALC" "$TRO_LY"
+DANG_O=$MO_CALC
+thu "Đang xem app đó, bấm lại nút trò chuyện: về app trước" $NOI 1 80 120 $SET "Nút trò chuyện bấm 1 lần → ve:$SET" "$TRO_LY"
+DANG_O=; gan voice 1 -; gan voice 2 $APP_CLOCK
+thu "Nút trò chuyện chỉ gán 2 lần, bấm 1 lần: vẫn gọi trợ lý xe" $NOI 1 80 120 $SET "$TRO_LY" "handleLongPress"
+thu "Nút trò chuyện bấm 2 lần: mở Đồng hồ, không gọi trợ lý" $NOI 2 80 120 $CLOCK "Nút trò chuyện bấm 2 lần → app:$CLOCK" "$TRO_LY"
+thu "Nút trò chuyện chỉ gán 2 lần, giữ lâu: như xe" $NOI 1 1500 120 $SET "handleLongPress"
+gan voice 2 -; gan voice giu $APP_CLOCK
+thu "Nút trò chuyện chỉ gán giữ, bấm ngắn: vẫn gọi trợ lý xe" $NOI 1 80 120 $SET "$TRO_LY" "handleLongPress"
+thu "Nút trò chuyện giữ: mở Đồng hồ" $NOI 1 1000 120 $CLOCK "Nút trò chuyện giữ → app:$CLOCK" "$TRO_LY"
+gan voice giu -; gan voice 1 $APP_CALC
 gan mode 1 $APP_CALC; gan mode 2 app_truoc; gan home giu cam360
 $ADB shell "cmd activity broadcast -a test.fakecar.KEY --ei prop $CAN_SO --ei clicks 1 >/dev/null"
 thu "Đang lùi mà camera 360 chưa hiện: nút vẫn mở app như xe" $MODE 1 80 120 $CALC "MODE bấm 1 lần → app:$CALC"
 thu "Đang lùi: giữ GELLY vẫn mở được camera 360" $GELLY 1 1000 120 $SET "camera 360 mo"
 thu "Đang lùi nhìn camera 360, bấm nút mở app: không mở gì đè lên" $MODE 1 80 120 $SET "đang lùi xe, không mở app" "START u0 .*$CALC"
+thu "Đang lùi nhìn camera 360, bấm nút trò chuyện: không mở gì đè lên" $NOI 1 80 120 $SET "đang lùi xe, không mở app" "START u0 .*$CALC"
 thu "Đang lùi nhìn camera 360, bấm về app trước: đứng yên" $MODE 2 80 120 $SET "đang lùi xe, không mở app" "→ ve:|camera 360 tat"
-gan mode 2 -; gan home giu -; may_len
+gan mode 2 -; gan home giu -; gan voice 1 -; may_len
 thu "Máy vừa lên, chưa mở AutoKey: nút chạy ngay" $MODE 1 80 120 com.android.calculator2 "MODE bấm 1 lần"
 gan mode 1 $APP_CLOCK
 $ADB shell "input keyevent HOME; sleep 2; am kill com.android.deskclock"; may_len

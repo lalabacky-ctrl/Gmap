@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.UserHandle;
+import android.telecom.TelecomManager;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.WindowManager;
@@ -21,6 +22,7 @@ import android.widget.Toast;
 
 import com.flyme.auto.keyserver.handler.HomeKeyHandler;
 import com.flyme.auto.keyserver.handler.ModeKeyHandler;
+import com.flyme.auto.keyserver.handler.VoiceKeyHandler;
 import com.flyme.auto.keyserver.manager.AVMManager;
 import com.flyme.auto.keyserver.utils.BinderUtil;
 
@@ -36,7 +38,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Phần thêm vào AutoKeyServer: đếm số lần bấm MODE / GELLY và làm việc đã gán.
+ * Phần thêm vào AutoKeyServer: đếm số lần bấm MODE / GELLY / trò chuyện và làm việc đã gán.
  *
  * Mọi hàm được AutoKeyServer gọi đều bắt lỗi: nó giữ toàn bộ phím vô lăng nên không được phép sập.
  */
@@ -67,6 +69,9 @@ public final class KeyHook {
     private static long startedAt;
     /** Trước lúc này là màn hình AutoKey đang mở: ghi cả lúc nhấn, lúc nhả để nút trên hình vô lăng nháy theo tay bấm. */
     private static volatile long watchedUntil;
+
+    /** Lần nhấn nút trò chuyện gần nhất là lúc đang gọi điện. */
+    private static volatile boolean voiceInCall;
 
     /** App của lần bấm vừa rồi (hay LAST_APP), app đã quay về (null là không có), và lúc nào thì coi như hiện xong. */
     private static String lastApp;
@@ -175,17 +180,21 @@ public final class KeyHook {
     }
 
     /**
-     * Gọi cho mỗi sự kiện của nút MODE / GELLY.
+     * Gọi cho mỗi sự kiện của nút MODE / GELLY / trò chuyện.
      *
      * @return false = chưa gán gì cho nút này, AutoKeyServer làm việc mặc định như cũ
      */
     public static boolean claim(Context context, final String key, final int state) {
         try {
             final Context app = context.getApplicationContext();
-            final boolean claimed = Config.claims(app, key);
+            boolean assigned = Config.claims(app, key);
+            // Đang gọi điện thì nút trò chuyện là của xe. Xem một lần lúc nhấn, để cặp nhấn - nhả cùng về một chỗ.
+            if (state == PRESS && Config.VOICE.equals(key)) voiceInCall = assigned && inCall(app);
+            boolean call = assigned && voiceInCall && Config.VOICE.equals(key);
+            final boolean claimed = assigned && !call;
             String line = Config.keyName(key)
                     + (state == PRESS ? " nhấn" : state == RELEASE ? " nhả" : " (" + state + ")")
-                    + (claimed ? "" : " — để xe xử lý");
+                    + (claimed ? "" : " — để xe xử lý") + (call ? " (đang gọi điện)" : "");
             // Không ai xem thì khỏi ghi: mỗi lần ghi là máy chép lại cả file cài đặt chung.
             if (SystemClock.elapsedRealtime() < watchedUntil) note(app, line, null);
             else Log.i(TAG, line);
@@ -207,6 +216,11 @@ public final class KeyHook {
             Log.w(TAG, "lỗi khi nhận phím, để xe xử lý", t);
             return false;
         }
+    }
+
+    static boolean inCall(Context app) {
+        TelecomManager phone = app.getSystemService(TelecomManager.class);
+        return phone != null && phone.isInCall();
     }
 
     /**
@@ -296,6 +310,12 @@ public final class KeyHook {
             // Xe: giữ lâu MODE thì không đổi nguồn âm. GELLY thì về màn hình chính như thường.
             if (longHold && Config.DEFAULT.equals(action) && Config.MODE.equals(key)) {
                 note(app, line + " → không làm gì (như xe)", null);
+                return;
+            }
+            // Giữ lâu nút trò chuyện mà chưa gán ô "giữ": làm đúng việc xe làm lúc giữ, là gọi trợ lý của CarPlay / Android Auto.
+            if (longHold && slot == 1 && Config.VOICE.equals(key) && Config.DEFAULT.equals(action)) {
+                note(app, line, action);
+                new VoiceKeyHandler().handleLongPress(app, true);
                 return;
             }
             note(app, line, action);
@@ -392,6 +412,10 @@ public final class KeyHook {
             ModeKeyHandler handler = new ModeKeyHandler();
             handler.onDisposeDefault(context, PRESS);
             handler.onDisposeDefault(context, RELEASE); // nhả ngay = bấm ngắn
+        } else if (Config.VOICE.equals(key)) {
+            VoiceKeyHandler handler = new VoiceKeyHandler();
+            handler.onDisposeDefault(context, PRESS);
+            handler.onDisposeDefault(context, RELEASE);
         } else {
             Startup.cancel();
             new HomeKeyHandler().onDisposeDefault(context, PRESS);

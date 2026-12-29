@@ -8,7 +8,6 @@ import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.SystemClock;
-import android.telecom.TelecomManager;
 import android.util.Log;
 import android.view.KeyEvent;
 
@@ -98,8 +97,7 @@ public final class MediaKeys {
         boolean carPlays = isCarPlaying(car.getPlayState());
         if (carPlays) carPlayedAt = now;
 
-        TelecomManager phone = app.getSystemService(TelecomManager.class);
-        if (phone != null && phone.isInCall()) return leave(app, now, key, "đang gọi điện");
+        if (KeyHook.inCall(app)) return leave(app, now, key, "đang gọi điện");
 
         // Vừa điều khiển một app và từ đó tới giờ xe không phát gì.
         boolean recent = !carPlays && lastTargetAt > carPlayedAt && now - lastTargetAt < STICKY_MS;

@@ -28,9 +28,9 @@ BASE_URL = ("https://github.com/g-e-n-v/coon-hub/releases/download/hub-2026.11.1
             "com.flyme.auto.keyserver-2026111301.apk")
 BASE_SHA256 = "ee25be338fe0ded4b1a8981d42e44c0d14a17fcff7a72195215b4a6c20ce65aa"
 BASE_VERSION = 2026111301
-NEW_VERSION = 2026122503
+NEW_VERSION = 2026122901
 # Bản này có gì mới: hiện trong hộp "Cập nhật" trên xe.
-NEWS = "Đang xem camera 360 mà bấm mở app hay về màn hình chính thì camera tự tắt, không còn che app."
+NEWS = "Gán được thêm nút trò chuyện trên vô lăng: chạm ô mới ngay dưới hình vô lăng để chọn app."
 PLATFORM_SHA1 = "27196e386b875e76adf700e7ea84e4c6eee33dfa"
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -86,13 +86,19 @@ def edit(path, pattern, replacement, count=1):
     path.write_text(new, encoding="utf-8")
 
 
-def claim_method(handler, key):
-    """onDispose mới: hỏi KeyHook trước, chưa gán gì thì làm đúng việc mặc định."""
+def claim_method(handler, key, coon=True):
+    """
+    onDispose mới: hỏi KeyHook trước, chưa gán gì thì làm đúng việc mặc định.
+
+    coon: onDispose cũ chỉ gửi phím sang app.coon, bỏ đi được. Không thì đó là mã gốc của xe, đổi tên để giữ lại.
+    """
     def build(match):
-        if '"app.coon"' not in match.group(0):
-            sys.exit(f"{handler}.onDispose không còn gửi cho app.coon. Bản gốc đã khác.")
+        old = match.group(0)
+        if ('"app.coon"' in old) != coon:
+            sys.exit(f"{handler}.onDispose không như dự tính. Bản gốc đã khác.")
         cls = f"L{PKG}/handler/{handler};"
-        return f""".method public onDispose(Landroid/content/Context;I)V
+        keep = "" if coon else old.replace("onDispose(", "onDisposeDefault(", 1) + "\n\n"
+        return keep + f""".method public onDispose(Landroid/content/Context;I)V
     .registers 4
 
     const-string v0, "{key}"
@@ -166,7 +172,7 @@ def main():
         run(build_tools / "d8", "--min-api", "28", "--lib", android_jar, "--classpath", stubs,
             "--output", dex, *sorted(hook.rglob("*.class")))
 
-        # 2. Sửa vài chỗ trong classes.dex: lúc khởi động, nút MODE / GELLY, nút nhạc
+        # 2. Sửa vài chỗ trong classes.dex: lúc khởi động, nút MODE / GELLY / trò chuyện, nút nhạc
         with zipfile.ZipFile(base) as z:
             if "classes3.dex" in z.namelist():
                 sys.exit("APK gốc đã có classes3.dex. Bản gốc đã khác.")
@@ -177,6 +183,13 @@ def main():
         on_dispose = r"\.method public onDispose\(Landroid/content/Context;I\)V.*?\.end method"
         edit(smali / PKG / "handler/ModeKeyHandler.smali", on_dispose, claim_method("ModeKeyHandler", "mode"))
         edit(smali / PKG / "handler/HomeKeyHandler.smali", on_dispose, claim_method("HomeKeyHandler", "home"))
+        voice = smali / PKG / "handler/VoiceKeyHandler.smali"
+        edit(voice, on_dispose, claim_method("VoiceKeyHandler", "voice", coon=False))
+        # Việc xe làm khi giữ lâu nút trò chuyện (gọi trợ lý của CarPlay / Android Auto): mở cửa cho KeyHook gọi được.
+        edit(voice, r"\.method private final handleLongPress\(Landroid/content/Context;Z\)V",
+             lambda m: m.group(0).replace("private", "public"))
+        edit(voice, rf"invoke-direct (\{{\w+, \w+, \w+\}}), L{PKG}/handler/VoiceKeyHandler;->handleLongPress\(",
+             lambda m: m.group(0).replace("invoke-direct", "invoke-virtual"))
         edit(smali / PKG / "FlymeAutoKeyServerApplication.smali",
              r"invoke-super \{p0\}, Landroid/app/Application;->onCreate\(\)V",
              lambda m: m.group(0) + f"""

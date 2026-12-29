@@ -28,9 +28,13 @@ final class Config {
     static final String MODE = "mode";
     /** Nút GELLY: AutoKeyServer gọi là "home". */
     static final String HOME = "home";
+    /** Nút trò chuyện (hình người nói): xe dùng để gọi trợ lý. */
+    static final String VOICE = "voice";
+    /** Các nút gán được. */
+    static final String[] ASSIGNABLE = {HOME, MODE, VOICE};
     /** Cụm nút nhạc: không gán được, chỉ để ghi nhật ký và nháy trên hình vô lăng. */
     static final String NEXT = "next", PREVIOUS = "previous", PLAY = "play";
-    static final String[] KEYS = {MODE, HOME, NEXT, PREVIOUS, PLAY};
+    static final String[] KEYS = {MODE, HOME, VOICE, NEXT, PREVIOUS, PLAY};
     static final int MAX_CLICKS = 3;
     /** Ô "giữ nút", đứng chung hàng với các ô bấm 1, 2, 3 lần. */
     static final int HOLD = 0;
@@ -71,6 +75,7 @@ final class Config {
         switch (key) {
             case MODE: return "Nút MODE";
             case HOME: return "Nút GELLY";
+            case VOICE: return "Nút trò chuyện";
             case NEXT: return "Nút bài kế";
             case PREVIOUS: return "Nút bài trước";
             default: return "Nút dừng / phát";
@@ -79,7 +84,7 @@ final class Config {
 
     /** Việc xe vẫn làm khi bấm nút này. */
     static String factoryJob(String key) {
-        return MODE.equals(key) ? "Đổi nguồn nhạc" : "Về màn hình chính";
+        return MODE.equals(key) ? "Đổi nguồn nhạc" : VOICE.equals(key) ? "Gọi trợ lý xe" : "Về màn hình chính";
     }
 
     static String get(Context c, String key, int clicks) {
@@ -175,7 +180,7 @@ final class Config {
     static Set<String> apps(Context c) {
         Set<String> apps = new LinkedHashSet<>();
         for (int n : SLOTS) {
-            for (String key : new String[]{HOME, MODE}) {
+            for (String key : ASSIGNABLE) {
                 String action = get(c, key, n);
                 if (action.startsWith(APP_PREFIX)) apps.add(action);
             }

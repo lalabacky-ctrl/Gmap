@@ -1,7 +1,8 @@
 # AutoKey
 
 Gán **nút vô lăng** trên đầu máy ECARX/Geely (IHU689G): bấm 1, 2, 3 lần hoặc giữ để mở một ứng dụng, về app trước,
-mở/tắt camera 360, về màn hình chính, hoặc không làm gì. Dùng được hai nút **MODE** và **GELLY**.
+mở/tắt camera 360, về màn hình chính, hoặc không làm gì. Dùng được ba nút **MODE**,
+**GELLY** và **nút trò chuyện** (hình người nói, góc dưới cụm nút bên trái).
 
 Nút **bài kế**, **bài trước**, **dừng / phát** điều khiển thẳng app đang phát như YouTube, Spotify.
 
@@ -17,7 +18,8 @@ Trong app xem ở **Cài đặt** → **Thông tin**.
 `AutoKey.apk` là AutoKeyServer (app hệ thống nhận phím vô lăng của xe) đã vá trong
 [coon-hub](https://github.com/g-e-n-v/coon-hub) (bản `2026111301`), sửa thêm:
 
-- Phím MODE / GELLY được đếm số lần bấm rồi làm việc đã gán (thay vì gửi sang Coon), nên không cần cài Coon.
+- Phím MODE / GELLY / trò chuyện được đếm số lần bấm rồi làm việc đã gán. MODE và GELLY không gửi sang Coon nữa, nên
+  không cần cài Coon.
 - Nút nhạc gửi lệnh thẳng tới app cài thêm đang phát (thay vì chỉ gửi tới trung tâm nhạc của xe).
 - Thêm icon **AutoKey** để gán nút. Màn hình này chạy tiến trình riêng, có lỗi cũng không kéo theo
   phần xử lý phím.
@@ -26,7 +28,7 @@ Trong app xem ở **Cài đặt** → **Thông tin**.
 - Tự mở một app đã chọn mỗi lần máy lên (xem [Lúc máy lên](#lúc-máy-lên)).
 - Tự cập nhật từ kho này (xem [Tự cập nhật](#tự-cập-nhật)).
 
-Nút chưa gán gì thì xe xử lý y như cũ. Các nút khác (âm lượng, nghe gọi, giọng nói) không bị đụng tới,
+Nút chưa gán gì thì xe xử lý y như cũ. Các nút khác (âm lượng, nghe gọi) không bị đụng tới,
 code giống hệt AutoKeyServer theo xe `26020313`.
 
 ## Nút nhạc
@@ -42,6 +44,17 @@ Giữ bài kế / bài trước thì tua, nếu app có tua. YouTube không có 
 
 Muốn biết lệnh vào đâu, mở AutoKey, bấm **Cài đặt** → **Nhật ký**: `Nút bài kế → YouTube ReVanced`,
 hoặc `Nút bài kế → để xe xử lý (lý do)`.
+
+## Nút trò chuyện
+
+Chạm ô **Nút trò chuyện** dưới hình vô lăng để gán, ví dụ bấm 1 lần thì mở app Claude. Gán được như hai nút kia: bấm 1, 2,
+3 lần hoặc giữ.
+
+- Chưa gán ô nào thì bấm vẫn gọi trợ lý của xe, giữ lâu vẫn gọi trợ lý của CarPlay / Android Auto như cũ.
+- Muốn giữ lại trợ lý xe thì để trống ô **Bấm 1 lần** rồi gán app cho ô khác, hoặc gán ô **Giữ** là **Gọi trợ lý xe**.
+- Đang gọi điện thì nút này để xe xử lý, không mở app.
+- AutoKey chỉ mở app. Nói chuyện với app đó thì chạm nút micro của nó.
+- **Chưa thử trên xe thật.** Máy ảo chỉ biết xe có nhận lệnh gọi trợ lý, không có trợ lý để nghe trả lời.
 
 ## Về app trước
 
@@ -104,7 +117,7 @@ Phát hành bản mới: tăng `NEW_VERSION`, sửa `NEWS` trong `patch.py`, đ�
 
 ## Cài
 
-1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2026122503`, dưới 6 MB), chép vào USB.
+1. Tải [**AutoKey.apk**](apk/AutoKey.apk?raw=true) (bản `2026122901`, dưới 6 MB), chép vào USB.
 2. Cài `AutoKey.apk` đè lên AutoKeyServer (trình quản lý file, hoặc `adb install -r AutoKey.apk`).
    Đừng gỡ bản cũ trước. Phần xử lý phím tự chạy lại, không cần khởi động lại đầu máy.
 3. Bấm **Mở** ngay trên màn hình cài xong, hoặc mở icon **AutoKey**. Góc trên bên trái phải là **● Đang chạy từ …**.
@@ -156,7 +169,7 @@ Cài `AutoKey.apk` lên giả lập thì mở được màn hình gán nút, nh�
 giả lập thiếu thư viện `android.car` và `com.ecarx.xui` của xe. AutoKeyServer gốc của xe thì sập luôn.
 
 `test/may-ao/build.sh` ghép thêm một "xe giả" thành bản giả lập, icon tên **AutoKey giả lập**. Bản này có bảng nút
-nổi trên mọi app: bấm GELLY, MODE, nút nhạc bằng chuột như bấm nút thật. Kéo bảng để dời chỗ, bấm dấu trừ để thu gọn.
+nổi trên mọi app: bấm GELLY, MODE, nút trò chuyện, nút nhạc bằng chuột như bấm nút thật. Kéo bảng để dời chỗ, bấm dấu trừ để thu gọn.
 Camera 360 thì hiện một hình giả. Có bản mới thì nó chỉ báo, phải cài tay. **Chỉ dùng cho giả lập, đừng cài lên ô tô.**
 
 Cài mới thì **mở AutoKey một lần**, từ đó bảng nút tự hiện mỗi lần giả lập khởi động. Android không cho app vừa cài,
@@ -177,7 +190,7 @@ Giả lập phải dùng khóa platform của AOSP thì mới cài được. M�
 đẩy mã lên.
 
 Chấm tự động trên máy ảo: cài thêm hai app nhạc giả, một cái đóng vai YouTube (có hai icon để thử đổi icon), một cái đóng vai
-app theo xe, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY, cả lúc đang lùi xe. `kich-ban-nhac.sh` thử nút nhạc.
+app theo xe, rồi chạy kịch bản. `kich-ban.sh` thử MODE / GELLY / trò chuyện, cả lúc đang lùi xe. `kich-ban-nhac.sh` thử nút nhạc.
 `kich-ban-man-hinh.sh` chạm từng ô, từng mục trên màn hình AutoKey như người dùng. `kich-ban-may-len.sh` khởi động lại máy ảo
 để thử ô "Lúc máy lên":
 

@@ -38,10 +38,11 @@ public final class NutGia extends View {
     private static final float MINUS_X = 401, TOUCH_SLOP = 8;
 
     private enum Key {
-        GELLY(0x41030e00, WheelView.GELLY_COLOR, 36, 126),
-        MODE(0x41031000, WheelView.MODE_COLOR, 132, 222),
-        PREVIOUS(0x41020400, 0xFFFFFFFF, 242, 286),
-        PLAY(0x41020800, 0xFFFFFFFF, 290, 334),
+        GELLY(0x41030e00, WheelView.GELLY_COLOR, 36, 112),
+        MODE(0x41031000, WheelView.MODE_COLOR, 116, 186),
+        VOICE(0x41020500, WheelView.VOICE_COLOR, 190, 230),
+        PREVIOUS(0x41020400, 0xFFFFFFFF, 246, 288),
+        PLAY(0x41020800, 0xFFFFFFFF, 292, 334),
         NEXT(0x41020200, 0xFFFFFFFF, 338, 382);
 
         final int property, color;
@@ -54,7 +55,8 @@ public final class NutGia extends View {
             this.right = right;
         }
 
-        boolean isMedia() { return left > MODE.right; }
+        /** Vẽ bằng hình, không bằng chữ. */
+        boolean isIcon() { return left > MODE.right; }
     }
 
     private final CarPropertyManager car;
@@ -211,7 +213,7 @@ public final class NutGia extends View {
             float x = (key.left + key.right) / 2;
             if (key == pressed) canvas.scale(0.95f, 0.95f, x, middle);
             int tint = key.color & 0x00FFFFFF;
-            if (key.isMedia()) {
+            if (key.isIcon()) {
                 box(canvas, key.left, TOP, key.right, BOTTOM, 14,
                         tint | (key == pressed ? 0x4D000000 : 0x14000000), tint | 0x1F000000);
                 icon(canvas, key, x, middle);
@@ -224,7 +226,7 @@ public final class NutGia extends View {
         }
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(LINE);
-        canvas.drawRect(231.5f, TOP + 8, 232.5f, BOTTOM - 8, paint);
+        canvas.drawRect(237.5f, TOP + 8, 238.5f, BOTTOM - 8, paint);
         paint.setColor(MUTED);
         canvas.drawRect(MINUS_X - 7, middle - 1, MINUS_X + 7, middle + 1, paint);
         text.setTextSize(13);
@@ -269,7 +271,17 @@ public final class NutGia extends View {
     private void icon(Canvas canvas, Key key, float x, float y) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(TEXT);
-        if (key == Key.PLAY) {
+        if (key == Key.VOICE) { // bóng nói
+            box.set(x - 10, y - 9, x + 10, y + 5);
+            paint.setColor(key.color);
+            canvas.drawRoundRect(box, 5, 5, paint);
+            path.rewind();
+            path.moveTo(x - 5, y + 4);
+            path.lineTo(x - 5, y + 11);
+            path.lineTo(x + 2, y + 4);
+            path.close();
+            canvas.drawPath(path, paint);
+        } else if (key == Key.PLAY) {
             triangle(canvas, x - 5, y, 1);
             canvas.drawRect(x + 4, y - 7, x + 6.5f, y + 7, paint);
             canvas.drawRect(x + 9, y - 7, x + 11.5f, y + 7, paint);

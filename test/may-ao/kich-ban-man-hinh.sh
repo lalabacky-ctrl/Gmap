@@ -3,7 +3,7 @@
 # Máy ảo phải cài bản xe giả, đã adb root. Dùng: kich-ban-man-hinh.sh
 ADB=$ANDROID_HOME/platform-tools/adb
 APP=com.flyme.auto.keyserver; MAN_HINH=$APP/vn.cockpit.keyhook.SettingsActivity
-MODE=1090719744; GELLY=1090719232
+MODE=1090719744; GELLY=1090719232; NOI=1090651392 # NOI là nút trò chuyện
 CALC=com.android.calculator2/com.android.calculator2.Calculator; CLOCK=com.android.deskclock/com.android.deskclock.DeskClock
 hong=0
 cham() { if [ "$2" = 0 ]; then echo "ĐẠT   $1"; else echo "HỎNG  $1 | $3"; hong=$((hong + 1)); fi; }
@@ -31,7 +31,7 @@ chon() { # tên ô, cột (1 GELLY, 2 MODE), tựa hộp, chữ để chạm tro
   cham "$3: chọn $4" $? "giá trị: $(gia_tri "$5")"
 }
 
-$ADB shell "for k in mode home; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null
+$ADB shell "for k in mode home voice; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null
   settings delete global autokey_khoi_dong >/dev/null; settings delete global autokey_thoi_gian_cho >/dev/null; settings delete global autokey_nhat_ky >/dev/null
   input keyevent HOME; sleep 1; kill -9 \$(pidof $APP:autokey) 2>/dev/null; sleep 1; am start -W -n $MAN_HINH >/dev/null; logcat -c"
 thay "●  Đang chạy từ [0-9:]+"; cham "Mở AutoKey: báo phần phím đang chạy" $?
@@ -47,6 +47,19 @@ chon "Bấm 3 lần" 2 "Nút MODE  ·  bấm 3 lần" "Đổi nguồn nhạc" mo
 chon "Giữ nút" 2 "Nút MODE  ·  giữ nút" "Mở / tắt camera 360" mode_giu cam360 "Mở / tắt camera 360"
 chon "Lúc máy lên" 1 "Lúc máy lên" "Clock" khoi_dong "app:$CLOCK" "Mở Clock"
 
+thay "Nút trò chuyện  ·  như xe" && thay "Gọi trợ lý xe"; cham "Ô nút trò chuyện lúc chưa gán: như xe" $?
+an "Nút trò chuyện.*" && thay "Bấm 1 lần  ·  như xe" && thay "Giữ nút"; cham "Chạm ô nút trò chuyện: hiện đủ bốn ô" $?
+chon_noi() { # tên ô, tựa hộp, chữ để chạm, tên cài đặt, giá trị phải thành, chữ phải hiện
+  an "$1" && thay "Nút trò chuyện  ·  $2" && an "$3" && thay "Bấm 3 lần" && thay "$6" && [ "$(gia_tri "$4")" = "$5" ]
+  cham "Nút trò chuyện  ·  $2: chọn $3" $? "giá trị: $(gia_tri "$4")"
+}
+chon_noi "Bấm 1 lần.*" "bấm 1 lần" "Calculator" voice_1 "app:$CALC" "Mở Calculator"
+chon_noi "Bấm 2 lần" "bấm 2 lần" "Về app trước" voice_2 app_truoc "Về app trước"
+chon_noi "Bấm 3 lần" "bấm 3 lần" "Mở / tắt camera 360" voice_3 cam360 "Mở / tắt camera 360"
+chon_noi "Giữ nút" "giữ nút" "Gọi trợ lý xe" voice_giu mac_dinh "Gọi trợ lý xe"
+an "Đóng" && thay "Nút trò chuyện  ·  bấm 1 lần, và 3 ô nữa" && thay "Mở Calculator"
+cham "Đóng hộp: ô ngoài hiện việc đã gán và còn mấy ô nữa" $?
+
 thu() { # tên, nút, số lần, giữ, app phải hiện, dòng "Gần nhất" phải có
   $ADB shell "am start -W -n $MAN_HINH >/dev/null; sleep 1"; bam "$2" "$3" "$4"; sleep 5
   local o; o=$(dang_o); [[ $o == *$5* ]]; cham "$1" $? "đang ở ${o##*u0 }"
@@ -56,6 +69,7 @@ thu "Bấm thử nút: MODE 1 lần ra Máy tính" $MODE 1 80 calculator2 "Nút 
 thu "Bấm thử nút: GELLY 3 lần ra Đồng hồ" $GELLY 3 80 deskclock "Nút GELLY bấm 3 lần → Mở Clock"
 thu "Bấm thử nút: MODE 2 lần về màn hình chính" $MODE 2 80 launcher3 "Nút MODE bấm 2 lần → Về màn hình chính"
 thu "Bấm thử nút: GELLY giữ về màn hình chính" $GELLY 1 1000 launcher3 "Nút GELLY giữ → Như xe"
+thu "Bấm thử nút: trò chuyện 1 lần ra Máy tính" $NOI 1 80 calculator2 "Nút trò chuyện bấm 1 lần → Mở Calculator"
 
 chon "Bấm 1 lần.*" 1 "Nút GELLY  ·  bấm 1 lần" "Về màn hình chính .như xe." home_1 mac_dinh "Bấm 1 lần  ·  như xe"
 chon "Bấm 1 lần.*" 2 "Nút MODE  ·  bấm 1 lần" "Không làm gì" mode_1 khong "Không làm gì"
@@ -87,5 +101,5 @@ cham "Mở Cập nhật: có bản đang chạy, bản mới hoặc lý do chưa
 an "Đóng" && thay "Nút GELLY"; cham "Đóng hộp Cập nhật" $?
 ! sap; cham "Hết bài vẫn không sập, không treo" $?
 
-$ADB shell "for k in mode home; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null"
+$ADB shell "for k in mode home voice; do for n in 1 2 3 giu; do settings delete global autokey_\${k}_\$n; done; done >/dev/null"
 [ $hong = 0 ] && echo "Tất cả đều đạt." || { echo "$hong chỗ hỏng."; exit 1; }
